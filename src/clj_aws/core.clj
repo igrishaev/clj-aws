@@ -6,7 +6,10 @@
                                             StaticCredentialsProvider)
    (software.amazon.awssdk.services.s3.paginators ListBucketsIterable)
    (software.amazon.awssdk.core ResponseBytes)
-   (software.amazon.awssdk.services.s3 S3Client S3ClientBuilder)
+   (software.amazon.awssdk.services.s3 S3Client
+                                       S3ClientBuilder
+                                       S3AsyncClient
+                                       S3AsyncClientBuilder)
 
    (software.amazon.awssdk.services.s3.model GetObjectRequest
                                              GetObjectResponse)
@@ -17,6 +20,7 @@
 (set! *warn-on-reflection* true)
 
 
+;; TODO: async client?
 (defn ->client ^S3Client [{:keys [public-key
                                   secret-key
                                   token
