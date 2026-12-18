@@ -1,6 +1,6 @@
 (ns clj-aws.s3
   (:require
-   [clj-aws.s3.impl :as impl]
+   [clj-aws.impl.s3 :as s3]
    [clj-aws.proto :refer [->clj]])
   (:import
    (java.net URI)
@@ -54,28 +54,28 @@
 
 (defn headObject [^S3Client s3 bucket key & [opt]]
   (let [request (-> opt
-                    (impl/with-bucket bucket)
-                    (impl/with-key key)
-                    (impl/->head-object-request))]
+                    (s3/with-bucket bucket)
+                    (s3/with-key key)
+                    (s3/->head-object-request))]
     (-> s3 (.headObject request) ->clj)))
 
 (defn getObject [^S3Client s3 bucket key & [opt]]
   (let [request (-> opt
-                    (impl/with-bucket bucket)
-                    (impl/with-key key)
-                    (impl/->get-object-request))]
+                    (s3/with-bucket bucket)
+                    (s3/with-key key)
+                    (s3/->get-object-request))]
     (-> s3 (.getObject request) ->clj)))
 
 (defn getObjectAsBytes
   ^bytes [^S3Client s3 bucket key & [opt]]
   (let [request (-> opt
-                    (impl/with-bucket bucket)
-                    (impl/with-key key)
-                    (impl/->get-object-request))]
+                    (s3/with-bucket bucket)
+                    (s3/with-key key)
+                    (s3/->get-object-request))]
     (-> s3 (.getObjectAsBytes request) ->clj)))
 
 (defn listBuckets [^S3Client s3 & [opt]]
-  (let [request (impl/->list-buckets-requet opt)]
+  (let [request (s3/->list-buckets-requet opt)]
     (-> s3 (.listBuckets request) ->clj)))
 
 (defn listBucketsPaginator [^S3Client s3]
@@ -83,8 +83,8 @@
 
 (defn headBucket [^S3Client s3 bucket & [opt]]
   (let [request (-> opt
-                    (impl/with-bucket bucket)
-                    (impl/->head-bucket-request))]
+                    (s3/with-bucket bucket)
+                    (s3/->head-bucket-request))]
     (-> s3 (.headBucket request) ->clj)))
 
 ;; delete object

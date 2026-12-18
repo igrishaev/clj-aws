@@ -1,4 +1,4 @@
-(ns clj-aws.s3.impl
+(ns clj-aws.impl.s3
   (:require
    [clj-aws.proto :as proto]
    [clj-aws.util :as util])
