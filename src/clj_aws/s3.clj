@@ -52,14 +52,26 @@
   `(with-open [~bind (client ~opt)]
      ~@body))
 
-(defn headObject [^S3Client s3 bucket key & [opt]]
+(defn headObject
+  "
+  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/S3Client.html#headObject(software.amazon.awssdk.services.s3.model.HeadObjectRequest)
+  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/HeadObjectRequest.html
+  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/HeadObjectResponse.html
+  "
+  [^S3Client s3 bucket key & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/with-key key)
                     (s3/->head-object-request))]
     (-> s3 (.headObject request) ->clj)))
 
-(defn getObject [^S3Client s3 bucket key & [opt]]
+(defn getObject
+  "
+  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/S3Client.html#getObject(software.amazon.awssdk.services.s3.model.GetObjectRequest)
+  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/GetObjectRequest.html
+  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/GetObjectResponse.html
+  "
+  [^S3Client s3 bucket key & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/with-key key)
