@@ -5,12 +5,22 @@
 (defn ->flatten [coll]
   (reduce into [] coll))
 
+(defn unqualify [sym]
+  (let [m (meta sym)]
+    (with-meta (-> sym name symbol) m)))
+
 (defmacro build [cls opt fields]
-  `(let [{:keys [~@fields]} ~opt]
+  `(let [{:keys [~@(map unqualify fields)]} ~opt]
      (cond-> (~(symbol (str cls "/builder")))
        ~@(->flatten
           (for [field fields]
-            [`(some? ~field) `(~(symbol (str "." field)) ~field)]))
+            (let [ns (some-> field namespace)
+                  nm (some-> field name symbol)]
+              [`(some? ~nm)
+               `(~(symbol (str "." nm))
+                 ~(cond
+                    (= ns "int") `(int ~nm)
+                    :else nm))])))
        :finally .build)))
 
 (defmacro ->map [this & methods]

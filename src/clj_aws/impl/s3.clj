@@ -22,6 +22,8 @@
                                              HeadBucketRequest
                                              GetObjectResponse
                                              HeadObjectResponse
+                                             ListObjectsRequest
+                                             ListObjectsResponse
                                              ListBucketsResponse
                                              ListBucketsRequest
                                              ListBucketsRequest$Builder)))
@@ -31,6 +33,19 @@
 
 (defn with-key [opt key]
   (assoc opt :key key))
+
+(defn ->list-objects-request
+  ^ListObjectsRequest [opt]
+  (util/build ListObjectsRequest opt
+              [bucket
+               delimiter
+               ^String encodingType
+               expectedBucketOwner
+               marker
+               int/maxKeys
+               prefix
+               ^String requestPayer]))
+
 
 (defn ->head-object-request
   ^HeadObjectRequest [opt]
@@ -58,7 +73,7 @@
   ^RequestBody [src contentLength]
   (cond
     (string? src)
-    (RequestBody/fromString src) ;; charset
+    (RequestBody/fromString src) ;; TODO charset
 
     (instance? File src)
     (RequestBody/fromFile ^File src)
@@ -75,7 +90,7 @@
     (instance? InputStream src)
     (RequestBody/fromInputStream src contentLength)
 
-    :else
+    :else ;; TODO error
     (throw (ex-info "aaa" {}))))
 
 (defn ->put-object-request
@@ -98,11 +113,11 @@
                partNumber
                range]))
 
-(defn ->list-buckets-requet
+(defn ->list-buckets-request
   ^ListBucketsRequest [opt]
   (util/build ListBucketsRequest opt
               [continuationToken
-               maxBuckets
+               int/maxBuckets
                prefix
                bucketRegion]))
 
@@ -120,7 +135,22 @@
       ((fn -recur []
          (lazy-seq
           (when (.hasNext iterator)
-            (cons (.next iterator) (-recur))))))))
+            (cons (-> iterator .next proto/->clj)
+                  (-recur))))))))
+
+  ListObjectsResponse
+  (->clj [this]
+    (util/->map this
+      delimiter
+      encodingTypeAsString
+      hasContents
+      isTruncated
+      marker
+      maxKeys
+      name
+      nextMarker
+      prefix
+      clj/contents))
 
   HeadObjectResponse
   (->clj [this]
@@ -182,7 +212,7 @@
       hasChecksumAlgorithm
       key
       lastModified
-      owner
+      clj/owner
       size
       storageClassAsString
       checksumType))
@@ -197,15 +227,19 @@
 
   Owner
   (->clj [this]
-    (-> this .displayName))
+    (util/->map this
+      id
+      displayName))
 
-  java.util.List
+  java.util.List ;; TODO move to common
   (->clj [this]
     (mapv proto/->clj this))
 
   ListBucketsResponse
   (->clj [this]
     (util/->map this
-      prefix
+      clj/buckets
+      continuationToken
+      hasBuckets
       clj/owner
-      buckets)))
+      prefix)))

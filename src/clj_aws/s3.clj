@@ -108,12 +108,19 @@
                     (s3/->get-object-request))]
     (-> s3 (.getObjectAsBytes request) ->clj)))
 
+(defn listObjects [^S3Client s3 bucket & [opt]]
+  (let [request (-> opt
+                    (s3/with-bucket bucket)
+                    (s3/->list-objects-request))]
+    (-> s3 (.listObjects request) ->clj)))
+
 (defn listBuckets [^S3Client s3 & [opt]]
-  (let [request (s3/->list-buckets-requet opt)]
+  (let [request (s3/->list-buckets-request opt)]
     (-> s3 (.listBuckets request) ->clj)))
 
-(defn listBucketsPaginator [^S3Client s3]
-  (-> s3 .listBucketsPaginator ->clj))
+(defn listBucketsPaginator [^S3Client s3 & [opt]]
+  (let [request (s3/->list-buckets-request opt)]
+    (-> s3 (.listBucketsPaginator request) ->clj)))
 
 (defn headBucket [^S3Client s3 bucket & [opt]]
   (let [request (-> opt
@@ -122,6 +129,6 @@
     (-> s3 (.headBucket request) ->clj)))
 
 ;; delete object
-;; list object v1 v2
+;; list object v2
 ;; delete bucket
 ;; create bucket
