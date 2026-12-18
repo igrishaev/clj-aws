@@ -7,18 +7,19 @@
    (software.amazon.awssdk.regions Region)
    (software.amazon.awssdk.services.s3 S3Client
                                        S3ClientBuilder
-                                       S3AsyncClient)
+                                       S3AsyncClient
+                                       S3AsyncClientBuilder)
    (software.amazon.awssdk.auth.credentials AwsBasicCredentials
                                             AwsSessionCredentials
                                             StaticCredentialsProvider)))
 
 (set! *warn-on-reflection* true)
 
-(defn client ^S3Client [{:keys [accessKey
-                                secretKey
-                                sessionToken
-                                region
-                                endpoint]}]
+(defn client ^S3AsyncClient [{:keys [accessKey
+                                     secretKey
+                                     sessionToken
+                                     region
+                                     endpoint]}]
 
   (let [creds
         (cond
@@ -34,15 +35,15 @@
         (when creds
           (StaticCredentialsProvider/create creds))]
 
-    (cond-> (S3Client/builder)
+    (cond-> (S3AsyncClient/builder)
 
-      provider ^S3ClientBuilder
+      provider ^S3AsyncClientBuilder
       (.credentialsProvider provider)
 
-      region ^S3ClientBuilder
+      region ^S3AsyncClientBuilder
       (.region (Region/of region))
 
-      endpoint ^S3ClientBuilder
+      endpoint ^S3AsyncClientBuilder
       (.endpointOverride (URI/create endpoint))
 
       :finally
@@ -114,7 +115,7 @@
                     (s3/->list-objects-request))]
     (-> s3 (.listObjects request) ->clj)))
 
-(defn listBuckets [^S3Client s3 & [opt]]
+(defn listBuckets [^S3AsyncClient s3 & [opt]]
   (let [request (s3/->list-buckets-request opt)]
     (-> s3 (.listBuckets request) ->clj)))
 

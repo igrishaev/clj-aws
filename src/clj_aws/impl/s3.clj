@@ -3,6 +3,9 @@
    [clj-aws.proto :as proto]
    [clj-aws.util :as util])
   (:import
+   (java.util List)
+   (java.util.function Function)
+   (java.util.concurrent CompletableFuture)
    (java.io File
             InputStream)
    (java.nio ByteBuffer)
@@ -231,9 +234,16 @@
       id
       displayName))
 
-  java.util.List ;; TODO move to common
+  List ;; TODO move to common
   (->clj [this]
     (mapv proto/->clj this))
+
+  CompletableFuture ;; TODO move to common
+  (->clj [this]
+    (.thenApply this
+                (reify Function
+                  (apply [_ content]
+                    (proto/->clj content)))))
 
   ListBucketsResponse
   (->clj [this]
