@@ -6,24 +6,28 @@
                                             AwsSessionCredentials
                                             StaticCredentialsProvider)
    (software.amazon.awssdk.services.s3.paginators ListBucketsIterable)
-   (software.amazon.awssdk.core ResponseBytes)
+   (software.amazon.awssdk.core ResponseBytes
+                                ResponseInputStream)
    (software.amazon.awssdk.services.s3 S3Client
                                        S3ClientBuilder
                                        S3AsyncClient
                                        S3AsyncClientBuilder)
 
    (software.amazon.awssdk.services.s3.model GetObjectRequest
+                                             HeadObjectRequest
                                              Owner
                                              Bucket
                                              S3Object
+                                             GetObjectResponse
                                              HeadBucketResponse
                                              HeadBucketRequest
                                              GetObjectResponse
+                                             HeadObjectResponse
                                              ListBucketsResponse
                                              ListBucketsRequest
                                              ListBucketsRequest$Builder)
    )
-)
+  )
 
 
 (set! *warn-on-reflection* true)
@@ -39,6 +43,57 @@
             `(-> ~this ~(symbol (str "." method))))))
 
 (extend-protocol IClojure
+
+  ListBucketsIterable
+  (->clj [this]
+    (let [iterator (.iterator this)]
+      ((fn -recur []
+         (lazy-seq
+          (when (.hasNext iterator)
+            (cons (.next iterator) (-recur))))))))
+
+  HeadObjectResponse
+  (->clj [this]
+    (->map this
+      cacheControl
+      checksumTypeAsString
+      contentDisposition
+      contentLanguage
+      contentLength
+      contentRange
+      contentType
+      deleteMarker
+      eTag
+      expiration
+      expiresString
+      lastModified
+      versionId))
+
+  GetObjectResponse
+  (->clj [this]
+    (->map this
+      checksumTypeAsString
+      contentDisposition
+      contentEncoding
+      contentLanguage
+      contentLength
+      contentRange
+      contentType
+      deleteMarker
+      eTag
+      expiration
+      expiresString
+      lastModified
+      versionId))
+
+  ResponseInputStream
+  (->clj [this]
+    (-> this .response ->clj
+        (assoc :inputStream this)))
+
+  ResponseBytes
+  (->clj [this]
+    (.asByteArray this))
 
   HeadBucketResponse
   (->clj [this]
@@ -74,29 +129,44 @@
   (->clj [this]
     (-> this .displayName))
 
+  java.util.List
+  (->clj [this]
+    (mapv ->clj this)
+    #_
+    {:prefix (-> this .prefix)
+     :owner (-> this .owner ->clj)
+     :buckets (mapv ->clj (.buckets this))})
+
   ListBucketsResponse
   (->clj [this]
+    (->map this
+      prefix
+      ^:clj owner
+      buckets)
+
+    #_
     {:prefix (-> this .prefix)
      :owner (-> this .owner ->clj)
      :buckets (mapv ->clj (.buckets this))}))
 
 
 ;; TODO: async client?
-(defn ->client ^S3Client [{:keys [public-key
-                                  secret-key
-                                  session-token
+(defn ->client ^S3Client [{:keys [accessKey
+                                  secretKey
+                                  sessionToken
                                   region
                                   endpoint
                                   ]}]
 
   (let [
         ;; creds
-        ;; (AwsSessionCredentials/create public-key
-        ;;                               secret-key
-        ;;                               session-token)
+        ;; (AwsSessionCredentials/create accessKey
+        ;;                               secretKey
+        ;;                               sessionToken)
 
         creds
-        (AwsBasicCredentials/create public-key secret-key)
+        (AwsBasicCredentials/create accessKey
+                                    secretKey)
 
         provider
         (when creds
@@ -125,29 +195,98 @@
       (.build))))
 
 
-(defn get-object ^bytes [^S3Client s3 bucket key]
+(defn ->flatten [coll]
+  (reduce into [] coll))
+
+(defmacro ->build [cls values]
+  `(cond-> (~(symbol (str cls "/builder")))
+     ~@(->flatten
+        (for [value values]
+          [`(some? ~value) `(~(symbol (str "." value)) ~value)]))
+     :finally .build))
+
+
+(defn headObject [^S3Client s3 {:keys [bucket
+                                       ifMatch
+                                       ifModifiedSince
+                                       ifNoneMatch
+                                       ifUnmodifiedSince
+                                       key
+                                       partNumber
+                                       range
+                                       responseCacheControl
+                                       responseContentDisposition
+                                       responseContentEncoding
+                                       responseContentLanguage
+                                       responseContentType
+                                       responseExpires
+                                       versionId]}]
+  (let [^HeadObjectRequest request
+        (->build HeadObjectRequest
+                 [bucket
+                  ifMatch
+                  ifModifiedSince
+                  ifNoneMatch
+                  ifUnmodifiedSince
+                  key
+                  partNumber
+                  range
+                  responseCacheControl
+                  responseContentDisposition
+                  responseContentEncoding
+                  responseContentLanguage
+                  responseContentType
+                  responseExpires
+                  versionId])]
+    (-> s3 (.headObject request) ->clj)))
+
+(defn getObject [^S3Client s3 {:keys [bucket
+                                      expectedBucketOwner
+                                      ifMatch
+                                      ifModifiedSince
+                                      ifNoneMatch
+                                      ifUnmodifiedSince
+                                      key
+                                      partNumber
+                                      range]}]
 
   (let [^GetObjectRequest request
-        (-> (GetObjectRequest/builder)
-            (.bucket bucket)
-            (.key key))
+        (->build GetObjectRequest
+                 [bucket
+                  expectedBucketOwner
+                  ifMatch
+                  ifModifiedSince
+                  ifNoneMatch
+                  ifUnmodifiedSince
+                  key
+                  partNumber
+                  range])]
+    (-> s3 (.getObject request) ->clj)))
 
-        ^ResponseBytes response
-        (.getObjectAsBytes s3 request)]
 
-    (.asByteArray response)))
-
-
-(defn getObjectAsBytes ^bytes [^S3Client s3 {:keys [bucket key]}]
+(defn getObjectAsBytes
+  ^bytes [^S3Client s3 {:as opt
+                        :keys [bucket
+                               expectedBucketOwner
+                               ifMatch
+                               ifModifiedSince
+                               ifNoneMatch
+                               ifUnmodifiedSince
+                               key
+                               partNumber
+                               range]}]
   (let [^GetObjectRequest request
-        (-> (GetObjectRequest/builder)
-            (.bucket bucket)
-            (.key key))
-
-        ^ResponseBytes response
-        (.getObjectAsBytes s3 request)]
-
-    (.asByteArray response)))
+        (->build GetObjectRequest
+                 [bucket
+                  expectedBucketOwner
+                  ifMatch
+                  ifModifiedSince
+                  ifNoneMatch
+                  ifUnmodifiedSince
+                  key
+                  partNumber
+                  range])]
+    (-> s3 (.getObjectAsBytes request) ->clj)))
 
 
 ;;
@@ -155,60 +294,32 @@
 ;;
 
 
-(defn list-buckets
+(defn listBuckets
   ([^S3Client s3]
    (-> s3 .listBuckets ->clj))
 
-  ([^S3Client s3 {:keys [continuation-token
-                         max-buckets
+  ([^S3Client s3 {:keys [continuationToken
+                         maxBuckets
                          prefix
-                         bucket-region]}]
-
+                         bucketRegion]}]
    (let [^ListBucketsRequest request
-         (cond-> (ListBucketsRequest/builder)
-
-           continuation-token
-           (.continuationToken continuation-token)
-
-           prefix
-           (.prefix prefix)
-
-           max-buckets
-           (.maxBuckets max-buckets)
-
-           bucket-region
-           (.bucketRegion bucket-region)
-
-           :finally
-           (.build))]
-
+         (->build ListBucketsRequest
+                  [continuationToken
+                   maxBuckets
+                   prefix
+                   bucketRegion])]
      (-> s3 (.listBuckets request) ->clj))))
 
 
 
-(defn list-all-buckets [^S3Client s3]
-  (let [^ListBucketsIterable result
-        (.listBucketsPaginator s3)]
-
-    ;; todo one by one
-    (map ->clj result)))
+(defn listBucketsPaginator [^S3Client s3]
+  (-> s3 .listBucketsPaginator ->clj))
 
 
-(defn head-bucket [^S3Client s3 {:keys [bucket
-                                        expectedBucketOwner]}]
-
+(defn headBucket [^S3Client s3 {:keys [bucket
+                                       expectedBucketOwner]}]
   (let [^HeadBucketRequest request
-        (cond-> (HeadBucketRequest/builder)
-
-          bucket
-          (.bucket bucket)
-
-          expectedBucketOwner
-          (.expectedBucketOwner expectedBucketOwner)
-
-          :finally
-          (.build))]
-
-    (-> s3 (.headBucket request) ->clj))
-
-  )
+        (->build HeadBucketRequest
+                 [bucket
+                  expectedBucketOwner])]
+    (-> s3 (.headBucket request) ->clj)))
