@@ -138,6 +138,18 @@
     (.asByteArray response)))
 
 
+(defn getObjectAsBytes ^bytes [^S3Client s3 {:keys [bucket key]}]
+  (let [^GetObjectRequest request
+        (-> (GetObjectRequest/builder)
+            (.bucket bucket)
+            (.key key))
+
+        ^ResponseBytes response
+        (.getObjectAsBytes s3 request)]
+
+    (.asByteArray response)))
+
+
 ;;
 ;; Buckets
 ;;
