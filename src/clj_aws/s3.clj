@@ -78,6 +78,28 @@
                     (s3/->get-object-request))]
     (-> s3 (.getObject request) ->clj)))
 
+(defn putObject
+  "
+  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/S3Client.html#putObject(software.amazon.awssdk.services.s3.model.PutObjectRequest,software.amazon.awssdk.core.sync.RequestBody)
+  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/PutObjectRequest.html
+  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/PutObjectResponse.html
+  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/core/sync/RequestBody.html
+  "
+  [^S3Client s3 bucket key body & [opt]]
+  (let [{:keys [contentLength]}
+        opt
+
+        request-body
+        (s3/->request-body body contentLength)
+
+        request
+        (-> opt
+            (s3/with-bucket bucket)
+            (s3/with-key key)
+            (s3/->put-object-request))]
+
+    (-> s3 (.putObject request request-body) ->clj)))
+
 (defn getObjectAsBytes
   ^bytes [^S3Client s3 bucket key & [opt]]
   (let [request (-> opt
@@ -101,6 +123,5 @@
 
 ;; delete object
 ;; list object v1 v2
-;; put object
 ;; delete bucket
 ;; create bucket

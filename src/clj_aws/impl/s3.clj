@@ -3,11 +3,17 @@
    [clj-aws.proto :as proto]
    [clj-aws.util :as util])
   (:import
+   (java.io File
+            InputStream)
+   (java.nio ByteBuffer)
+   (java.nio.file Path)
+   (software.amazon.awssdk.core.sync RequestBody)
    (software.amazon.awssdk.core ResponseBytes
                                 ResponseInputStream)
    (software.amazon.awssdk.services.s3.paginators ListBucketsIterable)
    (software.amazon.awssdk.services.s3.model GetObjectRequest
                                              HeadObjectRequest
+                                             PutObjectRequest
                                              Owner
                                              Bucket
                                              S3Object
@@ -44,6 +50,40 @@
                responseContentType
                responseExpires
                versionId]))
+
+(defn ->request-body
+  "
+  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/core/sync/RequestBody.html
+  "
+  ^RequestBody [src contentLength]
+  (cond
+    (string? src)
+    (RequestBody/fromString src) ;; charset
+
+    (instance? File src)
+    (RequestBody/fromFile ^File src)
+
+    (instance? Path src)
+    (RequestBody/fromFile ^Path src)
+
+    (bytes? src)
+    (RequestBody/fromBytes src)
+
+    (instance? ByteBuffer src)
+    (RequestBody/fromByteBuffer src)
+
+    (instance? InputStream src)
+    (RequestBody/fromInputStream src contentLength)
+
+    :else
+    (throw (ex-info "aaa" {}))))
+
+(defn ->put-object-request
+  ^PutObjectRequest [opt]
+  (util/build PutObjectRequest opt
+              [bucket
+               key
+               contentLength]))
 
 (defn ->get-object-request
   ^GetObjectRequest [opt]
