@@ -128,7 +128,9 @@
                     (s3/->head-bucket-request))]
     (-> s3 (.headBucket request) ->clj)))
 
+;; retry policy
 ;; delete object
 ;; list object v2
 ;; delete bucket
 ;; create bucket
+;; async client
