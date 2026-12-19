@@ -54,7 +54,7 @@
                ^String requestPayer]))
 
 
-(defn ->head-object-request
+(defn ->HeadObjectRequest
   ^HeadObjectRequest [opt]
   (util/build HeadObjectRequest opt
               [bucket
@@ -73,7 +73,7 @@
                responseExpires
                versionId]))
 
-(defn ->request-body
+(defn ->RequestBody
   "
   https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/core/sync/RequestBody.html
   "
@@ -100,14 +100,14 @@
     :else ;; TODO error
     (throw (ex-info "aaa" {}))))
 
-(defn ->put-object-request
+(defn ->PutObjectRequest
   ^PutObjectRequest [opt]
   (util/build PutObjectRequest opt
               [bucket
                key
                contentLength]))
 
-(defn ->get-object-request
+(defn ->GetObjectRequest
   ^GetObjectRequest [opt]
   (util/build GetObjectRequest opt
               [bucket

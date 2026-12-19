@@ -4,6 +4,8 @@
    [clj-aws.proto :refer [->clj async?]])
   (:import
    (java.net URI)
+   (software.amazon.awssdk.core.async AsyncRequestBody)
+   (software.amazon.awssdk.core.sync RequestBody)
    (software.amazon.awssdk.regions Region)
    (software.amazon.awssdk.services.s3 S3Client
                                        S3ClientBuilder
@@ -11,7 +13,8 @@
                                        S3AsyncClientBuilder)
    (software.amazon.awssdk.auth.credentials AwsBasicCredentials
                                             AwsSessionCredentials
-                                            StaticCredentialsProvider)))
+                                            StaticCredentialsProvider)
+   (software.amazon.awssdk.services.s3.model PutObjectRequest)))
 
 (set! *warn-on-reflection* true)
 
@@ -53,18 +56,23 @@
   `(with-open [~bind (client ~opt)]
      ~@body))
 
+(defmacro call [client method & args]
+  `(if (async? ~client)
+     (->clj (. ~(with-meta client {:tag `S3AsyncClient}) ~method ~@args))
+     (->clj (. ~(with-meta client {:tag `S3Client})      ~method ~@args))))
+
 (defn headObject
   "
   https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/S3Client.html#headObject(software.amazon.awssdk.services.s3.model.HeadObjectRequest)
   https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/HeadObjectRequest.html
   https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/HeadObjectResponse.html
   "
-  [^S3Client s3 bucket key & [opt]]
+  [s3 bucket key & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/with-key key)
-                    (s3/->head-object-request))]
-    (-> s3 (.headObject request) ->clj)))
+                    (s3/->HeadObjectRequest))]
+    (call s3 headObject request)))
 
 (defn getObject
   "
@@ -72,12 +80,13 @@
   https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/GetObjectRequest.html
   https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/GetObjectResponse.html
   "
-  [^S3Client s3 bucket key & [opt]]
+  [s3 bucket key & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/with-key key)
-                    (s3/->get-object-request))]
-    (-> s3 (.getObject request) ->clj)))
+                    (s3/->GetObjectRequest))]
+    #_
+    (call s3 getObject request)))
 
 (defn putObject
   "
@@ -86,20 +95,21 @@
   https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/PutObjectResponse.html
   https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/core/sync/RequestBody.html
   "
-  [^S3Client s3 bucket key body & [opt]]
+  [s3 bucket key body & [opt]]
   (let [{:keys [contentLength]}
         opt
 
         request-body
-        (s3/->request-body body contentLength)
+        (s3/->RequestBody body contentLength)
 
         request
         (-> opt
             (s3/with-bucket bucket)
             (s3/with-key key)
-            (s3/->put-object-request))]
+            (s3/->PutObjectRequest))]
 
-    (-> s3 (.putObject request request-body) ->clj)))
+    #_
+    (call s3 putObject request request-body)))
 
 (defn getObjectAsBytes
   ^bytes [^S3Client s3 bucket key & [opt]]
@@ -114,12 +124,6 @@
                     (s3/with-bucket bucket)
                     (s3/->list-objects-request))]
     (-> s3 (.listObjects request) ->clj)))
-
-(defmacro call [client method & args]
-  `(let [client# ~client]
-     (if (async? client#)
-       (->clj (. ^S3AsyncClient client# ~method ~@args))
-       (->clj (. ^S3Client      client# ~method ~@args)))))
 
 (defn listBuckets [s3 & [opt]]
   (let [request (s3/->ListBucketsRequest opt)]
