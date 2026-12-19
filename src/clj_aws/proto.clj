@@ -2,3 +2,6 @@
 
 (defprotocol IClojure
   (->clj [_]))
+
+(defprotocol IAsync
+  (async? [_]))

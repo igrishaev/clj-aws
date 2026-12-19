@@ -1,7 +1,7 @@
 (ns clj-aws.s3
   (:require
    [clj-aws.impl.s3 :as s3]
-   [clj-aws.proto :refer [->clj]])
+   [clj-aws.proto :refer [->clj async?]])
   (:import
    (java.net URI)
    (software.amazon.awssdk.regions Region)
@@ -115,19 +115,25 @@
                     (s3/->list-objects-request))]
     (-> s3 (.listObjects request) ->clj)))
 
-(defn listBuckets [^S3AsyncClient s3 & [opt]]
-  (let [request (s3/->list-buckets-request opt)]
-    (-> s3 (.listBuckets request) ->clj)))
+(defmacro call [client method & args]
+  `(let [client# ~client]
+     (if (async? client#)
+       (->clj (. ^S3AsyncClient client# ~method ~@args))
+       (->clj (. ^S3Client      client# ~method ~@args)))))
 
-(defn listBucketsPaginator [^S3Client s3 & [opt]]
-  (let [request (s3/->list-buckets-request opt)]
-    (-> s3 (.listBucketsPaginator request) ->clj)))
+(defn listBuckets [s3 & [opt]]
+  (let [request (s3/->ListBucketsRequest opt)]
+    (call s3 listBuckets request)))
 
-(defn headBucket [^S3Client s3 bucket & [opt]]
+(defn listBucketsPaginator [s3 & [opt]]
+  (let [request (s3/->ListBucketsRequest opt)]
+    (call s3 listBucketsPaginator request)))
+
+(defn headBucket [s3 bucket & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
-                    (s3/->head-bucket-request))]
-    (-> s3 (.headBucket request) ->clj)))
+                    (s3/->HeadBucketRequest))]
+    (call s3 headBucket request)))
 
 ;; retry policy
 ;; delete object

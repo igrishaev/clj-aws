@@ -13,6 +13,10 @@
    (software.amazon.awssdk.core.sync RequestBody)
    (software.amazon.awssdk.core ResponseBytes
                                 ResponseInputStream)
+   (software.amazon.awssdk.services.s3 S3Client
+                                       S3ClientBuilder
+                                       S3AsyncClient
+                                       S3AsyncClientBuilder)
    (software.amazon.awssdk.services.s3.paginators ListBucketsIterable)
    (software.amazon.awssdk.services.s3.model GetObjectRequest
                                              HeadObjectRequest
@@ -116,7 +120,7 @@
                partNumber
                range]))
 
-(defn ->list-buckets-request
+(defn ->ListBucketsRequest
   ^ListBucketsRequest [opt]
   (util/build ListBucketsRequest opt
               [continuationToken
@@ -124,11 +128,17 @@
                prefix
                bucketRegion]))
 
-(defn ->head-bucket-request
+(defn ->HeadBucketRequest
   ^HeadBucketRequest [opt]
   (util/build HeadBucketRequest opt
               [bucket
                expectedBucketOwner]))
+
+(extend-protocol proto/IAsync
+  S3Client
+  (async? [_] false)
+  S3AsyncClient
+  (async? [_] true))
 
 (extend-protocol proto/IClojure
 
