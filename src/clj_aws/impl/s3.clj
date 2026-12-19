@@ -201,11 +201,15 @@
 
   ResponseInputStream
   (->clj [this]
+    [(-> this .response proto/->clj) this]
+    #_
     (-> this .response proto/->clj
         (assoc :inputStream this)))
 
   ResponseBytes
   (->clj [this]
+    [(-> this .response proto/->clj) (.asByteArray this)]
+    #_
     (.asByteArray this))
 
   HeadBucketResponse
