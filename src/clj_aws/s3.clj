@@ -1,7 +1,7 @@
 (ns clj-aws.s3
   (:require
    [clj-aws.impl.s3 :as s3]
-   [clj-aws.proto :refer [->clj async?]])
+   [clj-aws.proto :as proto :refer [->clj async?]])
   (:import
    (java.net URI)
    (software.amazon.awssdk.core.async AsyncRequestBody
@@ -19,11 +19,12 @@
 
 (set! *warn-on-reflection* true)
 
-(defn client ^S3AsyncClient [{:keys [accessKey
-                                     secretKey
-                                     sessionToken
-                                     region
-                                     endpoint]}]
+(defn client [{:keys [async?
+                      accessKey
+                      secretKey
+                      sessionToken
+                      region
+                      endpoint]}]
 
   (let [creds
         (cond
@@ -39,19 +40,21 @@
         (when creds
           (StaticCredentialsProvider/create creds))]
 
-    (cond-> (S3AsyncClient/builder)
+    (cond-> (if async?
+              (S3AsyncClient/builder)
+              (S3Client/builder))
 
-      provider ^S3AsyncClientBuilder
-      (.credentialsProvider provider)
+      provider
+      (proto/credentialsProvider provider)
 
-      region ^S3AsyncClientBuilder
-      (.region (Region/of region))
+      region
+      (call-builder region (Region/of region))
 
-      endpoint ^S3AsyncClientBuilder
-      (.endpointOverride (URI/create endpoint))
+      endpoint
+      (proto/endpointOverride (URI/create endpoint))
 
       :finally
-      (.build))))
+      (proto/build))))
 
 (defmacro with-client [[bind opt] & body]
   `(with-open [~bind (client ~opt)]
@@ -61,6 +64,11 @@
   `(if (async? ~client)
      (->clj (. ~(with-meta client {:tag `S3AsyncClient}) ~method ~@args))
      (->clj (. ~(with-meta client {:tag `S3Client})      ~method ~@args))))
+
+(defmacro call-builder [builder method & args]
+  `(if (async? ~client)
+     (->clj (. ~(with-meta builder {:tag `S3AsyncClientBuilder}) ~method ~@args))
+     (->clj (. ~(with-meta builder {:tag `S3ClientBuilder})      ~method ~@args))))
 
 (defn headObject
   "

@@ -10,6 +10,8 @@
             InputStream)
    (java.nio ByteBuffer)
    (java.nio.file Path)
+   (software.amazon.awssdk.auth.credentials AwsCredentialsProvider)
+
    (software.amazon.awssdk.core.sync RequestBody)
    (software.amazon.awssdk.core ResponseBytes
                                 ResponseInputStream)
@@ -135,10 +137,33 @@
                expectedBucketOwner]))
 
 (extend-protocol proto/IAsync
-  S3Client
-  (async? [_] false)
-  S3AsyncClient
-  (async? [_] true))
+  S3Client (async? [_] false)
+  S3ClientBuilder (async? [_] false)
+  S3AsyncClient (async? [_] true)
+  S3AsyncClientBuilder (async? [_] true))
+
+
+(extend-protocol proto/IClient
+
+  S3ClientBuilder
+  (credentialsProvider [this ^AwsCredentialsProvider provider]
+    (. this credentialsProvider provider))
+  (region [this region]
+    (. this region region))
+  (endpointOverride [this uri]
+    (. this endpointOverride uri))
+  (build [this]
+    (. this build))
+
+  S3AsyncClientBuilder
+  (credentialsProvider [this ^AwsCredentialsProvider provider]
+    (. this credentialsProvider provider))
+  (region [this region]
+    (. this region region))
+  (endpointOverride [this uri]
+    (. this endpointOverride uri))
+  (build [this]
+    (. this build)))
 
 (extend-protocol proto/IClojure
 
