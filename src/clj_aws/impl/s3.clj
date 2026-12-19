@@ -41,7 +41,7 @@
 (defn with-key [opt key]
   (assoc opt :key key))
 
-(defn ->list-objects-request
+(defn ->ListObjectsRequest
   ^ListObjectsRequest [opt]
   (util/build ListObjectsRequest opt
               [bucket

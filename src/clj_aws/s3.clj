@@ -4,7 +4,8 @@
    [clj-aws.proto :refer [->clj async?]])
   (:import
    (java.net URI)
-   (software.amazon.awssdk.core.async AsyncRequestBody)
+   (software.amazon.awssdk.core.async AsyncRequestBody
+                                      AsyncResponseTransformer)
    (software.amazon.awssdk.core.sync RequestBody)
    (software.amazon.awssdk.regions Region)
    (software.amazon.awssdk.services.s3 S3Client
@@ -112,18 +113,21 @@
     (call s3 putObject request request-body)))
 
 (defn getObjectAsBytes
-  ^bytes [^S3Client s3 bucket key & [opt]]
+  [s3 bucket key & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/with-key key)
-                    (s3/->get-object-request))]
-    (-> s3 (.getObjectAsBytes request) ->clj)))
+                    (s3/->GetObjectRequest))]
+    (if (async? s3)
+      (let [transformer (AsyncResponseTransformer/toBytes)]
+        (->clj (. ^S3AsyncClient s3 getObject request transformer)))
+      (->clj (. ^S3Client s3 getObjectAsBytes request)))))
 
 (defn listObjects [^S3Client s3 bucket & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
-                    (s3/->list-objects-request))]
-    (-> s3 (.listObjects request) ->clj)))
+                    (s3/->ListObjectsRequest))]
+    (call s3 listObjects request)))
 
 (defn listBuckets [s3 & [opt]]
   (let [request (s3/->ListBucketsRequest opt)]
