@@ -75,6 +75,11 @@
                     (s3/->HeadObjectRequest))]
     (call s3 headObject request)))
 
+
+;; get object bytes
+;; get object stream
+;; get object to
+
 (defn getObject
   "
   https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/S3Client.html#getObject(software.amazon.awssdk.services.s3.model.GetObjectRequest)
@@ -109,6 +114,7 @@
             (s3/with-key key)
             (s3/->PutObjectRequest))]
 
+    ;; TODO
     #_
     (call s3 putObject request request-body)))
 
