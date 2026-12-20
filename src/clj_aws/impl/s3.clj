@@ -13,6 +13,7 @@
    (software.amazon.awssdk.auth.credentials AwsCredentialsProvider)
 
    (software.amazon.awssdk.core.sync RequestBody)
+   (software.amazon.awssdk.core.async AsyncRequestBody)
    (software.amazon.awssdk.core ResponseBytes
                                 ResponseInputStream)
    (software.amazon.awssdk.services.s3 S3Client
@@ -36,6 +37,24 @@
                                              ListBucketsResponse
                                              ListBucketsRequest
                                              ListBucketsRequest$Builder)))
+
+(set! *warn-on-reflection* true)
+
+(defmacro call-builder [builder method & args]
+  `(if (proto/async? ~builder)
+     (. ~(with-meta builder {:tag `S3AsyncClientBuilder}) ~method ~@args)
+     (. ~(with-meta builder {:tag `S3ClientBuilder})      ~method ~@args)))
+
+(defmacro call-client-sync [client method & args]
+  `(proto/->clj (. ~(with-meta client {:tag `S3Client}) ~method ~@args)))
+
+(defmacro call-client-async [client method & args]
+  `(proto/->clj (. ~(with-meta client {:tag `S3AsyncClient}) ~method ~@args)))
+
+(defmacro call-client [client method & args]
+  `(if (proto/async? ~client)
+     (call-client-async ~client ~method ~@args)
+     (call-client-sync ~client ~method ~@args)))
 
 (defn with-bucket [opt bucket]
   (assoc opt :bucket bucket))
@@ -74,6 +93,36 @@
                responseContentType
                responseExpires
                versionId]))
+
+;; TODO: unify
+(defn ->AsyncRequestBody
+  "
+  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/core/async/AsyncRequestBody.html
+  "
+  ^AsyncRequestBody [src contentLength]
+  (cond
+    (string? src)
+    (AsyncRequestBody/fromString src) ;; TODO charset
+
+    (instance? File src)
+    (AsyncRequestBody/fromFile ^File src)
+
+    (instance? Path src)
+    (AsyncRequestBody/fromFile ^Path src)
+
+    (bytes? src)
+    (AsyncRequestBody/fromBytes src)
+
+    (instance? ByteBuffer src)
+    (AsyncRequestBody/fromByteBuffer src)
+
+    (instance? InputStream src)
+    (AsyncRequestBody/fromInputStream src contentLength)
+
+    :else ;; TODO error
+    (throw (ex-info "aaa" {})))
+
+  )
 
 (defn ->RequestBody
   "
@@ -141,29 +190,6 @@
   S3ClientBuilder (async? [_] false)
   S3AsyncClient (async? [_] true)
   S3AsyncClientBuilder (async? [_] true))
-
-
-(extend-protocol proto/IClient
-
-  S3ClientBuilder
-  (credentialsProvider [this ^AwsCredentialsProvider provider]
-    (. this credentialsProvider provider))
-  (region [this region]
-    (. this region region))
-  (endpointOverride [this uri]
-    (. this endpointOverride uri))
-  (build [this]
-    (. this build))
-
-  S3AsyncClientBuilder
-  (credentialsProvider [this ^AwsCredentialsProvider provider]
-    (. this credentialsProvider provider))
-  (region [this region]
-    (. this region region))
-  (endpointOverride [this uri]
-    (. this endpointOverride uri))
-  (build [this]
-    (. this build)))
 
 (extend-protocol proto/IClojure
 
