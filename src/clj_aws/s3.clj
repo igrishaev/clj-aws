@@ -3,6 +3,7 @@
    [clj-aws.impl.s3 :as s3]
    [clj-aws.proto :as proto])
   (:import
+   (java.io File)
    (java.net URI)
    (software.amazon.awssdk.core.async AsyncRequestBody
                                       AsyncResponseTransformer)
@@ -36,7 +37,14 @@
             secretKey
             sessionToken
             region
-            endpoint]}]
+            endpoint
+            ;; TODO
+            retryStrategy
+            maxAttempts
+            headers
+            ;; apiCallTimeout
+            ;; apiCallAttemptTimeout
+            ]}]
 
    (let [creds
          (cond
@@ -50,7 +58,10 @@
 
          provider
          (when creds
-           (StaticCredentialsProvider/create creds))]
+           (StaticCredentialsProvider/create creds))
+
+         configuration ;; TODO
+         (s3/->ClientOverrideConfiguration nil)]
 
      (cond-> (if async?
                (S3AsyncClient/builder)
@@ -64,6 +75,9 @@
 
        endpoint
        (s3/call-builder endpointOverride (URI/create endpoint))
+
+       configuration
+       (s3/call-builder overrideConfiguration configuration)
 
        :finally
        (s3/call-builder build)))))
@@ -85,45 +99,6 @@
                     (s3/->HeadObjectRequest))]
     (s3/call-client s3 headObject request)))
 
-
-;; get object bytes
-;; get object stream
-;; get object to
-
-(defn getObjectAsFile
-  "
-  "
-  [s3 bucket key file & [opt]]
-  (let [request (-> opt
-                    (s3/with-bucket bucket)
-                    (s3/with-key key)
-                    (s3/->GetObjectRequest))]
-
-    ;; TODO: unify
-    (if (proto/async? s3)
-      (let [transformer (AsyncResponseTransformer/toFile ^java.io.File file)]
-        (s3/call-client-async s3 getObject request transformer))
-      (let [transformer (ResponseTransformer/toFile ^java.io.File file)]
-        (s3/call-client-sync s3 getObject request transformer)))))
-
-(defn getObjectAsStream
-  "
-  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/S3Client.html#getObject(software.amazon.awssdk.services.s3.model.GetObjectRequest)
-  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/GetObjectRequest.html
-  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/GetObjectResponse.html
-  "
-  [s3 bucket key & [opt]]
-  (let [request (-> opt
-                    (s3/with-bucket bucket)
-                    (s3/with-key key)
-                    (s3/->GetObjectRequest))]
-
-    (if (proto/async? s3)
-      (let [transformer (AsyncResponseTransformer/toBlockingInputStream)]
-        (s3/call-client-async s3 getObject request transformer))
-      (let [transformer (ResponseTransformer/toInputStream)] ;; TODO duration
-        (s3/call-client-sync s3 getObject request transformer)))))
-
 (defn getObjectAsBytes
   [s3 bucket key & [opt]]
   (let [request (-> opt
@@ -136,6 +111,60 @@
       (let [transformer (ResponseTransformer/toBytes)]
         (s3/call-client-sync s3 getObject request transformer)))))
 
+(defn getObjectAsStream
+  "
+  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/S3Client.html#getObject(software.amazon.awssdk.services.s3.model.GetObjectRequest)
+  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/GetObjectRequest.html
+  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/GetObjectResponse.html
+  "
+  [s3 bucket key & [opt]]
+  (let [{:keys [timeout]}
+        opt
+
+        request (-> opt
+                    (s3/with-bucket bucket)
+                    (s3/with-key key)
+                    (s3/->GetObjectRequest))]
+
+    (if (proto/async? s3)
+      (let [transformer (AsyncResponseTransformer/toBlockingInputStream)]
+        (s3/call-client-async s3 getObject request transformer))
+      (let [transformer
+            (if timeout
+              (ResponseTransformer/toInputStream (s3/->Duration timeout))
+              (ResponseTransformer/toInputStream))]
+        (s3/call-client-sync s3 getObject request transformer)))))
+
+(defn getObjectAsFile
+  "
+  "
+  [s3 bucket key file & [opt]]
+  (let [request
+        (-> opt
+            (s3/with-bucket bucket)
+            (s3/with-key key)
+            (s3/->GetObjectRequest))]
+    (if (proto/async? s3)
+      (let [transformer (AsyncResponseTransformer/toFile (s3/->File file))]
+        (s3/call-client-async s3 getObject request transformer))
+      (let [transformer (ResponseTransformer/toFile (s3/->File file))]
+        (s3/call-client-sync s3 getObject request transformer)))))
+
+(defn getObjectAsTempFile
+  "
+  "
+  [s3 bucket key & [{:as opt
+                     :keys [prefix
+                            suffix
+                            deleteOnExit]
+                     :or {prefix "temp"
+                          suffix ".aws"
+                          deleteOnExit false}}]]
+  (let [file (File/createTempFile prefix suffix)]
+    (when deleteOnExit
+      (.deleteOnExit file))
+    (getObjectAsFile s3 bucket key file opt)))
+
 (defn putObject
   "
   https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/S3Client.html#putObject(software.amazon.awssdk.services.s3.model.PutObjectRequest,software.amazon.awssdk.core.sync.RequestBody)
@@ -143,11 +172,8 @@
   https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/PutObjectResponse.html
   https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/core/sync/RequestBody.html
   "
-  [s3 bucket key body & [opt]]
-  (let [{:keys [contentLength]}
-        opt
-
-        request
+  [s3 bucket key body & [{:as opt :keys [contentLength]}]]
+  (let [request
         (-> opt
             (s3/with-bucket bucket)
             (s3/with-key key)
@@ -184,4 +210,3 @@
 ;; list object v2
 ;; delete bucket
 ;; create bucket
-;; async client

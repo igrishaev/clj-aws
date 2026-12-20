@@ -3,6 +3,12 @@
    [clj-aws.proto :as proto]
    [clj-aws.util :as util])
   (:import
+   (software.amazon.awssdk.core.client.config ClientOverrideConfiguration)
+   (software.amazon.awssdk.retries StandardRetryStrategy
+                                   AdaptiveRetryStrategy)
+   (software.amazon.awssdk.retries.api RetryStrategy
+                                       RetryStrategy$Builder)
+   (java.time Duration)
    (java.util List)
    (java.util.function Function)
    (java.util.concurrent CompletableFuture)
@@ -62,6 +68,10 @@
 (defn with-key [opt key]
   (assoc opt :key key))
 
+(defn ->ClientOverrideConfiguration
+  ^ClientOverrideConfiguration [opt]
+  )
+
 (defn ->ListObjectsRequest
   ^ListObjectsRequest [opt]
   (util/build ListObjectsRequest opt
@@ -93,6 +103,36 @@
                responseContentType
                responseExpires
                versionId]))
+
+(defn ->RetryStrategy
+  ^RetryStrategy [retryStrategy maxAttempts]
+  (let [^RetryStrategy$Builder builder
+        (case retryStrategy
+          (nil :standard) (StandardRetryStrategy/builder)
+          (:adaptive) (AdaptiveRetryStrategy/builder))]
+
+    (cond-> builder
+
+      maxAttempts
+      (.maxAttempts maxAttempts)
+
+      :finally
+      (.build))))
+
+(defn ->Duration ^Duration [x]
+  (cond
+    (instance? Duration x) x
+    (int? x) (Duration/ofMillis (long x))
+    ;; TODO error
+    :else (throw (ex-info "aaa" {}))))
+
+(defn ->File ^File [src]
+  (cond
+    (instance? File src) src
+    (string? src) (new File ^String src)
+    (instance? Path) (.toFile ^Path src)
+    ;; TODO error
+    :else (throw (ex-info "aaa" {}))))
 
 ;; TODO: unify
 (defn ->AsyncRequestBody
