@@ -155,8 +155,8 @@
                      :keys [prefix
                             suffix
                             deleteOnExit]
-                     :or {prefix "temp"
-                          suffix ".aws"
+                     :or {prefix "aws_"
+                          suffix ".s3"
                           deleteOnExit false}}]]
   (let [file (File/createTempFile prefix suffix)]
     (when deleteOnExit
