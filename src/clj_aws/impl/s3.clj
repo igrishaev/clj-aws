@@ -3,6 +3,7 @@
    [clj-aws.proto :as proto]
    [clj-aws.util :as util])
   (:import
+   (software.amazon.awssdk.services.s3.multipart MultipartConfiguration)
    (software.amazon.awssdk.core.client.config ClientOverrideConfiguration)
    (software.amazon.awssdk.retries StandardRetryStrategy
                                    AdaptiveRetryStrategy)
@@ -50,10 +51,16 @@
 
 (set! *warn-on-reflection* true)
 
+(defmacro call-builder-async [builder method & args]
+  `(. ~(with-meta builder {:tag `S3AsyncClientBuilder}) ~method ~@args))
+
+(defmacro call-builder-sync [builder method & args]
+  `(. ~(with-meta builder {:tag `S3ClientBuilder}) ~method ~@args))
+
 (defmacro call-builder [builder method & args]
   `(if (proto/async? ~builder)
-     (. ~(with-meta builder {:tag `S3AsyncClientBuilder}) ~method ~@args)
-     (. ~(with-meta builder {:tag `S3ClientBuilder})      ~method ~@args)))
+     (call-builder-async ~builder ~method ~@args)
+     (call-builder-sync ~builder ~method ~@args)))
 
 (defmacro call-client-sync [client method & args]
   `(proto/->clj (. ~(with-meta client {:tag `S3Client}) ~method ~@args)))
@@ -72,14 +79,43 @@
 (defn with-key [opt key]
   (assoc opt :key key))
 
+(defn ->MultipartConfiguration
+  ^MultipartConfiguration [opt]
+  (util/build MultipartConfiguration opt
+              [thresholdInBytes
+               minimumPartSizeInBytes
+               apiCallBufferSizeInBytes]))
+
+(defn ->RetryStrategy
+  ^RetryStrategy [retryStrategy maxAttempts]
+  (let [^RetryStrategy$Builder builder
+        (case retryStrategy
+          ;; TODO default error
+          (nil :standard) (StandardRetryStrategy/builder)
+          (:adaptive) (AdaptiveRetryStrategy/builder))]
+
+    (cond-> builder
+
+      maxAttempts
+      (.maxAttempts maxAttempts)
+
+      :finally
+      (.build))))
+
+(defn ->Duration ^Duration [x]
+  (cond
+    (instance? Duration x) x
+    (int? x) (Duration/ofMillis (long x))
+    ;; TODO error
+    :else (throw (ex-info "aaa" {}))))
+
 (defn ->ClientOverrideConfiguration
   ^ClientOverrideConfiguration
   [{:keys [retryStrategy
            maxAttempts
            headers
            apiCallTimeout
-           apiCallAttemptTimeout
-           ]}]
+           apiCallAttemptTimeout]}]
 
   (cond-> (ClientOverrideConfiguration/builder)
 
@@ -173,29 +209,6 @@
                responseContentType
                responseExpires
                versionId]))
-
-(defn ->RetryStrategy
-  ^RetryStrategy [retryStrategy maxAttempts]
-  (let [^RetryStrategy$Builder builder
-        (case retryStrategy
-          ;; TODO default error
-          (nil :standard) (StandardRetryStrategy/builder)
-          (:adaptive) (AdaptiveRetryStrategy/builder))]
-
-    (cond-> builder
-
-      maxAttempts
-      (.maxAttempts maxAttempts)
-
-      :finally
-      (.build))))
-
-(defn ->Duration ^Duration [x]
-  (cond
-    (instance? Duration x) x
-    (int? x) (Duration/ofMillis (long x))
-    ;; TODO error
-    :else (throw (ex-info "aaa" {}))))
 
 (defn ->File ^File [src]
   (cond

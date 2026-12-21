@@ -1,6 +1,7 @@
 (ns clj-aws.s3
   (:require
    [clj-aws.impl.s3 :as s3]
+   [clj-aws.util :as util]
    [clj-aws.proto :as proto])
   (:import
    (java.io File)
@@ -48,8 +49,11 @@
             apiCallTimeout
             apiCallAttemptTimeout
 
-            ;;
-            ]}]
+            ;; multipart
+            multipartEnabled
+            thresholdInBytes
+            minimumPartSizeInBytes
+            apiCallBufferSizeInBytes]}]
 
    (let [creds
          (cond
@@ -65,15 +69,26 @@
          (when creds
            (StaticCredentialsProvider/create creds))
 
-         conf-options
-         {:retryStrategy retryStrategy
-          :maxAttempts maxAttempts
-          :headers headers
-          :apiCallTimeout apiCallTimeout
-          :apiCallAttemptTimeout apiCallAttemptTimeout}
+         conf-params
+         (util/->dict retryStrategy
+                      maxAttempts
+                      headers
+                      apiCallTimeout
+                      apiCallAttemptTimeout)
 
-         configuration
-         (s3/->ClientOverrideConfiguration conf-options)]
+         ;; configuration
+         ;; (s3/->ClientOverrideConfiguration conf-params)
+
+         mp-params
+         (util/->dict thresholdInBytes
+                      minimumPartSizeInBytes
+                      apiCallBufferSizeInBytes)
+
+         ;; mp-configuration
+         ;; (s3/->MultipartConfiguration mp-params)
+
+
+         ]
 
      (cond-> (if async?
                (S3AsyncClient/builder)
@@ -88,15 +103,24 @@
        endpoint
        (s3/call-builder endpointOverride (URI/create endpoint))
 
-       configuration
-       (s3/call-builder overrideConfiguration configuration)
+       ;; configuration
+       ;; (s3/call-builder overrideConfiguration configuration)
+
+       (and (some? multipartEnabled) async?)
+       (s3/call-builder-async multipartEnabled multipartEnabled)
+
+       ;; (and (some? multipartEnabled) async?)
+       ;; (s3/call-builder-async multipartConfiguration mp-configuration)
 
        :finally
        (s3/call-builder build)))))
 
 (defmacro with-client [[bind opt] & body]
-  `(with-open [~bind (client ~opt)]
-     ~@body))
+  `(let [~bind (client ~opt)]
+     (try
+       ~@body
+       (finally
+         (s3/call-client ~bind ~'close)))))
 
 (defn headObject
   [s3 bucket key & [opt]]
@@ -229,7 +253,5 @@
     (s3/call-client s3 createBucket request)))
 
 
-;; multipart upload
-;; client multipart config
 ;; presign URL
 ;; set http client

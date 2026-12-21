@@ -9,6 +9,12 @@
   (let [m (meta sym)]
     (with-meta (-> sym name symbol) m)))
 
+(defmacro ->dict [& syms]
+  `(array-map
+    ~@(->flatten
+       (for [sym syms]
+         [(keyword sym) sym]))))
+
 (defmacro build [cls opt fields]
   `(let [{:keys [~@(map unqualify fields)]} ~opt]
      (cond-> (~(symbol (str cls "/builder")))
