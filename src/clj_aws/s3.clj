@@ -99,11 +99,6 @@
      ~@body))
 
 (defn headObject
-  "
-  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/S3Client.html#headObject(software.amazon.awssdk.services.s3.model.HeadObjectRequest)
-  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/HeadObjectRequest.html
-  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/HeadObjectResponse.html
-  "
   [s3 bucket key & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
@@ -124,11 +119,6 @@
         (s3/call-client-sync s3 getObject request transformer)))))
 
 (defn getObjectAsStream
-  "
-  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/S3Client.html#getObject(software.amazon.awssdk.services.s3.model.GetObjectRequest)
-  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/GetObjectRequest.html
-  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/GetObjectResponse.html
-  "
   [s3 bucket key & [opt]]
   (let [{:keys [timeout]}
         opt
@@ -148,8 +138,6 @@
         (s3/call-client-sync s3 getObject request transformer)))))
 
 (defn getObjectAsFile
-  "
-  "
   [s3 bucket key file & [opt]]
   (let [request
         (-> opt
@@ -163,8 +151,6 @@
         (s3/call-client-sync s3 getObject request transformer)))))
 
 (defn getObjectAsTempFile
-  "
-  "
   [s3 bucket key & [{:as opt
                      :keys [prefix
                             suffix
@@ -178,12 +164,6 @@
     (getObjectAsFile s3 bucket key file opt)))
 
 (defn putObject
-  "
-  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/S3Client.html#putObject(software.amazon.awssdk.services.s3.model.PutObjectRequest,software.amazon.awssdk.core.sync.RequestBody)
-  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/PutObjectRequest.html
-  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/services/s3/model/PutObjectResponse.html
-  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/core/sync/RequestBody.html
-  "
   [s3 bucket key body & [{:as opt :keys [contentLength]}]]
   (let [request
         (-> opt
