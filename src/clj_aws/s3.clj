@@ -33,17 +33,22 @@
             :sessionToken sessionToken}))
 
   ([{:keys [async?
+
+            ;; main
             accessKey
             secretKey
             sessionToken
             region
             endpoint
-            ;; TODO
+
+            ;; config override
             retryStrategy
             maxAttempts
             headers
-            ;; apiCallTimeout
-            ;; apiCallAttemptTimeout
+            apiCallTimeout
+            apiCallAttemptTimeout
+
+            ;;
             ]}]
 
    (let [creds
@@ -60,8 +65,15 @@
          (when creds
            (StaticCredentialsProvider/create creds))
 
-         configuration ;; TODO
-         (s3/->ClientOverrideConfiguration nil)]
+         conf-options
+         {:retryStrategy retryStrategy
+          :maxAttempts maxAttempts
+          :headers headers
+          :apiCallTimeout apiCallTimeout
+          :apiCallAttemptTimeout apiCallAttemptTimeout}
+
+         configuration
+         (s3/->ClientOverrideConfiguration conf-options)]
 
      (cond-> (if async?
                (S3AsyncClient/builder)
@@ -185,11 +197,30 @@
       (let [request-body (s3/->RequestBody body contentLength)]
         (s3/call-client-sync s3 putObject request request-body)))))
 
-(defn listObjects [^S3Client s3 bucket & [opt]]
+(defn listObjects [s3 bucket & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/->ListObjectsRequest))]
     (s3/call-client s3 listObjects request)))
+
+(defn listObjectsV2 [s3 bucket & [opt]]
+  (let [request (-> opt
+                    (s3/with-bucket bucket)
+                    (s3/->ListObjectsV2Request))]
+    (s3/call-client s3 listObjectsV2 request)))
+
+(defn listObjectsV2Paginator [s3 bucket & [opt]]
+  (let [request (-> opt
+                    (s3/with-bucket bucket)
+                    (s3/->ListObjectsV2Request))]
+    (s3/call-client s3 listObjectsV2Paginator request)))
+
+(defn deleteObject [s3 bucket key & [opt]]
+  (let [request (-> opt
+                    (s3/with-bucket bucket)
+                    (s3/with-key key)
+                    (s3/->DeleteObjectRequest))]
+    (s3/call-client s3 deleteObject request)))
 
 (defn listBuckets [s3 & [opt]]
   (let [request (s3/->ListBucketsRequest opt)]
@@ -205,8 +236,20 @@
                     (s3/->HeadBucketRequest))]
     (s3/call-client s3 headBucket request)))
 
-;; retry policy
-;; delete object
-;; list object v2
-;; delete bucket
-;; create bucket
+(defn deleteBucket [s3 bucket & [opt]]
+  (let [request (-> opt
+                    (s3/with-bucket bucket)
+                    (s3/->DeleteBucketRequest))]
+    (s3/call-client s3 deleteBucket request)))
+
+(defn createBucket [s3 bucket & [opt]]
+  (let [request (-> opt
+                    (s3/with-bucket bucket)
+                    (s3/->CreateBucketRequest))]
+    (s3/call-client s3 createBucket request)))
+
+
+;; multipart upload
+;; client multipart config
+;; presign URL
+;; set http client

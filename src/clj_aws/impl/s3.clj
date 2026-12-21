@@ -38,7 +38,11 @@
                                              HeadBucketRequest
                                              GetObjectResponse
                                              HeadObjectResponse
+                                             DeleteBucketRequest
+                                             DeleteObjectRequest
+                                             CreateBucketRequest
                                              ListObjectsRequest
+                                             ListObjectsV2Request
                                              ListObjectsResponse
                                              ListBucketsResponse
                                              ListBucketsRequest
@@ -69,8 +73,31 @@
   (assoc opt :key key))
 
 (defn ->ClientOverrideConfiguration
-  ^ClientOverrideConfiguration [opt]
-  )
+  ^ClientOverrideConfiguration
+  [{:keys [retryStrategy
+           maxAttempts
+           headers
+           apiCallTimeout
+           apiCallAttemptTimeout
+           ]}]
+
+  (cond-> (ClientOverrideConfiguration/builder)
+
+    headers
+    (.headers headers)
+
+    (retryStrategy maxAttempts)
+    (.retryStrategy (->RetryStrategy retryStrategy
+                                     maxAttempts))
+
+    apiCallTimeout
+    (.apiCallTimeout (->Duration apiCallTimeout))
+
+    apiCallAttemptTimeout
+    (.apiCallAttemptTimeout (->Duration apiCallAttemptTimeout))
+
+    :finally
+    (.build)))
 
 (defn ->ListObjectsRequest
   ^ListObjectsRequest [opt]
@@ -84,6 +111,49 @@
                prefix
                ^String requestPayer]))
 
+(defn ->ListObjectsV2Request
+  ^ListObjectsV2Request [opt]
+  (util/build ListObjectsV2Request opt
+              [bucket
+               delimiter
+               ^String encodingType
+               int/maxKeys
+               prefix
+               continuationToken
+               fetchOwner
+               startAfter]))
+
+(defn ->CreateBucketRequest
+  ^CreateBucketRequest [opt]
+  (util/build CreateBucketRequest opt
+              [^String acl
+               bucket
+               ;; createBucketConfiguration
+               grantFullControl
+               grantRead
+               grantReadACP
+               grantWrite
+               grantWriteACP
+               objectLockEnabledForBucket
+               ^String objectOwnership
+               ^String bucketNamespace]))
+
+(defn ->DeleteObjectRequest
+  ^DeleteObjectRequest [opt]
+  (util/build DeleteObjectRequest opt
+              [bucket
+               key
+               mfa
+               versionId
+               ifMatch
+               ifMatchLastModifiedTime
+               ifMatchSize]))
+
+(defn ->DeleteBucketRequest
+  ^DeleteBucketRequest [opt]
+  (util/build DeleteBucketRequest opt
+              [bucket
+               expectedBucketOwner]))
 
 (defn ->HeadObjectRequest
   ^HeadObjectRequest [opt]
@@ -108,6 +178,7 @@
   ^RetryStrategy [retryStrategy maxAttempts]
   (let [^RetryStrategy$Builder builder
         (case retryStrategy
+          ;; TODO default error
           (nil :standard) (StandardRetryStrategy/builder)
           (:adaptive) (AdaptiveRetryStrategy/builder))]
 
