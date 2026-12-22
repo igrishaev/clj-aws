@@ -27,7 +27,8 @@
                                        S3ClientBuilder
                                        S3AsyncClient
                                        S3AsyncClientBuilder)
-   (software.amazon.awssdk.services.s3.paginators ListBucketsIterable)
+   (software.amazon.awssdk.services.s3.paginators ListBucketsIterable
+                                                  ListBucketsPublisher)
    (software.amazon.awssdk.services.s3.model GetObjectRequest
                                              HeadObjectRequest
                                              PutObjectRequest
@@ -317,6 +318,8 @@
 
 (extend-protocol proto/IClojure
 
+  nil (->clj [_] nil)
+
   ListBucketsIterable
   (->clj [this]
     (let [iterator (.iterator this)]
@@ -325,6 +328,22 @@
           (when (.hasNext iterator)
             (cons (-> iterator .next proto/->clj)
                   (-recur))))))))
+
+  ListBucketsPublisher ;; TODO
+  (->clj [this]
+    (let [a (atom [])]
+      (.subscribe this
+                  (fn [response]
+                    (swap! a conj (proto/->clj response)))
+                  #_
+                  (reify org.reactivestreams.Subscriber
+                    (onNext [_ item]
+                      (swap! a conj item)
+                      (println item))
+                    (onSubscribe [_ subs]
+                      (.request ^org.reactivestreams.Subscription subs 1))))
+
+      a))
 
   ListObjectsResponse
   (->clj [this]

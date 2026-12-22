@@ -17,4 +17,12 @@
   :profiles
   {:uberjar
    {:aot :all
-    :jvm-opts ["-Dclojure.compiler.direct-linking=true"]}})
+    :jvm-opts ["-Dclojure.compiler.direct-linking=true"]}
+
+   :test
+   {:dependencies
+    [[com.github.igrishaev/any "0.1.1"]]}
+
+
+
+   })

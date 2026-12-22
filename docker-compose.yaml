@@ -2,4 +2,7 @@ services:
   s3:
     image: adobe/s3mock
     ports:
-      - "9090:9090"
+      - 9090:9090
+      - 9191:9191
+    environment:
+      - COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS=bucket1,bucket2,bucket3,bucket4,bucket5

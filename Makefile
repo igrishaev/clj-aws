@@ -7,3 +7,6 @@ docker-down:
 
 docker-up: docker-down docker-rm
 	docker compose up
+
+repl:
+	lein with-profile +test repl
