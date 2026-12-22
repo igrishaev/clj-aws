@@ -112,6 +112,24 @@
 
         ))))
 
+;; head object
+;; get object bytes
+;; get object stream
+;; get object file
+;; get object temp file
+;; put object
+;; list objects
+;; list objects v2
+;; list objects v2 paginator
+;; delete object
+;; list buckets
+;; list buckets paginator
+;; head bucket
+;; delete bucket
+;; create bucket
+;; presign url
+
+
 (deftest test-head-bucket
 
   (testing "sync"
