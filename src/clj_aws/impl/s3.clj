@@ -30,6 +30,7 @@
    (software.amazon.awssdk.services.s3.paginators ListBucketsIterable
                                                   ListBucketsPublisher)
    (software.amazon.awssdk.services.s3.model GetObjectRequest
+                                             PutObjectResponse
                                              HeadObjectRequest
                                              PutObjectRequest
                                              Owner
@@ -358,6 +359,17 @@
       nextMarker
       prefix
       clj/contents))
+
+  PutObjectResponse
+  (->clj [this]
+    (util/->map this
+      expiration
+      eTag
+      checksumTypeAsString
+      serverSideEncryptionAsString
+      versionId
+      bucketKeyEnabled
+      size))
 
   HeadObjectResponse
   (->clj [this]

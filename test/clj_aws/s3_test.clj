@@ -11,7 +11,8 @@
 (set! *warn-on-reflection* true)
 
 (def CONFIG
-  {:endpoint "http://localhost:9090"})
+  {:endpoint "http://localhost:9090"
+   :forcePathStyle true})
 
 (def ACONFIG
   (assoc CONFIG :async? true))
@@ -124,7 +125,6 @@
 ;; delete object
 ;; list buckets
 ;; list buckets paginator
-;; head bucket
 ;; delete bucket
 ;; create bucket
 ;; presign url
@@ -139,7 +139,7 @@
                 :bucketArn nil
                 :bucketLocationName nil
                 :bucketLocationType nil
-                :bucketRegion nil}
+                :bucketRegion "us-east-1"}
                result)))))
 
   (testing "async"
@@ -149,7 +149,7 @@
                 :bucketArn nil
                 :bucketLocationName nil
                 :bucketLocationType nil
-                :bucketRegion nil}
+                :bucketRegion "us-east-1"}
                @result)))))
 
   (testing "sync missing"
@@ -172,3 +172,62 @@
                   (ex-cause)
                   (ex-message)
                   (str/includes? "Service: S3, Status Code: 404"))))))))
+
+#_
+(deftest test-head-object
+  (testing "sync"
+    (let [content (.getBytes "hello")]
+      (s3/with-client [s3 CONFIG]
+        (let [result (s3/headObject s3 "bucket1" "foo/file1")]
+          (is (= 1 result))
+          ))))
+  )
+
+
+(deftest test-put-object-sync
+
+  (let [bodies ["test"
+                (.getBytes "test")
+                ;; file
+                ;; path
+                ;; bb
+                ;; input stream
+                ;; something else
+                ]]
+
+    (doseq [body bodies]
+      (testing "sync"
+        (s3/with-client [s3 CONFIG]
+          (let [result (s3/putObject s3 "bucket1" "foo/file1" body)]
+            (is (= 1
+                   result))))))
+
+    )
+
+  #_
+  (testing "sync bytes"
+    (let [content (.getBytes "hello")]
+      (s3/with-client [s3 CONFIG]
+        (let [result (s3/putObject s3 "bucket1" "foo/file1" content)]
+          (is (= {:bucketKeyEnabled nil
+                  :checksumTypeAsString nil
+                  :eTag "\"5d41402abc4b2a76b9719d911017c592\""
+                  :expiration nil
+                  :serverSideEncryptionAsString nil
+                  :size 5
+                  :versionId nil}
+                 result))))))
+
+  #_
+  (testing "async"
+    (let [content (.getBytes "hello")]
+      (s3/with-client [s3 ACONFIG]
+        (let [result (s3/putObject s3 "bucket1" "foo/file2" content)]
+          (is (= {:bucketKeyEnabled nil
+                  :checksumTypeAsString nil
+                  :eTag "\"5d41402abc4b2a76b9719d911017c592\""
+                  :expiration nil
+                  :serverSideEncryptionAsString nil
+                  :size 5
+                  :versionId nil}
+                 @result)))))))

@@ -42,6 +42,9 @@
             region
             endpoint
 
+            ;; misc
+            forcePathStyle
+
             ;; config override
             retryStrategy
             maxAttempts
@@ -111,6 +114,9 @@
 
        ;; (and (some? multipartEnabled) async?)
        ;; (s3/call-builder-async multipartConfiguration mp-configuration)
+
+       (some? forcePathStyle)
+       (s3/call-builder forcePathStyle forcePathStyle)
 
        :finally
        (s3/call-builder build)))))
@@ -194,7 +200,6 @@
             (s3/with-bucket bucket)
             (s3/with-key key)
             (s3/->PutObjectRequest))]
-
     (if (proto/async? s3)
       (let [request-body (s3/->AsyncRequestBody body contentLength)]
         (s3/call-client-async s3 putObject request request-body))
