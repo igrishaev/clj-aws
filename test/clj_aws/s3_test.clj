@@ -7,7 +7,6 @@
    [clojure.string :as str]
    [clojure.test :refer [deftest is testing]]))
 
-
 (set! *warn-on-reflection* true)
 
 (def CONFIG

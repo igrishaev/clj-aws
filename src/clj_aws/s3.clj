@@ -1,8 +1,8 @@
 (ns clj-aws.s3
   (:require
    [clj-aws.impl.s3 :as s3]
-   [clj-aws.util :as util]
-   [clj-aws.proto :as proto])
+   [clj-aws.impl.util :as util]
+   [clj-aws.impl.proto :as proto])
   (:import
    (java.io File)
    (java.net URI)
@@ -73,20 +73,22 @@
            (StaticCredentialsProvider/create creds))
 
          conf-params
-         (util/->dict retryStrategy
-                      maxAttempts
-                      headers
-                      apiCallTimeout
-                      apiCallAttemptTimeout)
+         (util/capture retryStrategy
+                       maxAttempts
+                       headers
+                       apiCallTimeout
+                       apiCallAttemptTimeout)
 
+         ;; TODO
          ;; configuration
          ;; (s3/->ClientOverrideConfiguration conf-params)
 
          mp-params
-         (util/->dict thresholdInBytes
-                      minimumPartSizeInBytes
-                      apiCallBufferSizeInBytes)
+         (util/capture thresholdInBytes
+                       minimumPartSizeInBytes
+                       apiCallBufferSizeInBytes)
 
+         ;; TODO
          ;; mp-configuration
          ;; (s3/->MultipartConfiguration mp-params)
 
@@ -106,12 +108,14 @@
        endpoint
        (s3/call-builder endpointOverride (URI/create endpoint))
 
+       ;; TODO
        ;; configuration
        ;; (s3/call-builder overrideConfiguration configuration)
 
        (and (some? multipartEnabled) async?)
        (s3/call-builder-async multipartEnabled multipartEnabled)
 
+       ;; TODO
        ;; (and (some? multipartEnabled) async?)
        ;; (s3/call-builder-async multipartConfiguration mp-configuration)
 
@@ -194,16 +198,18 @@
     (getObjectAsFile s3 bucket key file opt)))
 
 (defn putObject
-  [s3 bucket key body & [{:as opt :keys [contentLength]}]]
+  [s3 bucket key body & [{:as opt
+                          :keys [charset
+                                 contentLength]}]]
   (let [request
         (-> opt
             (s3/with-bucket bucket)
             (s3/with-key key)
             (s3/->PutObjectRequest))]
     (if (proto/async? s3)
-      (let [request-body (s3/->AsyncRequestBody body contentLength)]
+      (let [request-body (s3/->AsyncRequestBody body contentLength charset)]
         (s3/call-client-async s3 putObject request request-body))
-      (let [request-body (s3/->RequestBody body contentLength)]
+      (let [request-body (s3/->RequestBody body contentLength charset)]
         (s3/call-client-sync s3 putObject request request-body)))))
 
 (defn listObjects [s3 bucket & [opt]]

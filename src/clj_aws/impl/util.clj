@@ -1,6 +1,12 @@
-(ns clj-aws.util
+(ns clj-aws.impl.util
   (:require
-   [clj-aws.proto :as proto]))
+   [clj-aws.impl.proto :as proto]))
+
+(defn error!
+  ([message]
+   (throw (new RuntimeException ^String message)))
+  ([template & args]
+   (throw (new RuntimeException ^String (apply format template args)))))
 
 (defn ->flatten [coll]
   (reduce into [] coll))
@@ -9,7 +15,7 @@
   (let [m (meta sym)]
     (with-meta (-> sym name symbol) m)))
 
-(defmacro ->dict [& syms]
+(defmacro capture [& syms]
   `(array-map
     ~@(->flatten
        (for [sym syms]

@@ -1,7 +1,7 @@
 (ns clj-aws.impl.s3
   (:require
-   [clj-aws.proto :as proto]
-   [clj-aws.util :as util])
+   [clj-aws.impl.proto :as proto]
+   [clj-aws.impl.util :as util :refer [error!]])
   (:import
    (software.amazon.awssdk.services.s3.multipart MultipartConfiguration)
    (software.amazon.awssdk.core.client.config ClientOverrideConfiguration)
@@ -9,6 +9,8 @@
                                    AdaptiveRetryStrategy)
    (software.amazon.awssdk.retries.api RetryStrategy
                                        RetryStrategy$Builder)
+   (java.nio.charset Charset
+                     StandardCharsets)
    (java.time Duration)
    (java.util List)
    (java.util.function Function)
@@ -92,9 +94,9 @@
   ^RetryStrategy [retryStrategy maxAttempts]
   (let [^RetryStrategy$Builder builder
         (case retryStrategy
-          ;; TODO default error
           (nil :standard) (StandardRetryStrategy/builder)
-          (:adaptive) (AdaptiveRetryStrategy/builder))]
+          (:adaptive) (AdaptiveRetryStrategy/builder)
+          (error! "wrong retry strategy: %s" retryStrategy))]
 
     (cond-> builder
 
@@ -108,8 +110,7 @@
   (cond
     (instance? Duration x) x
     (int? x) (Duration/ofMillis (long x))
-    ;; TODO error
-    :else (throw (ex-info "aaa" {}))))
+    :else (error! "wrong duration: %s" (type x))))
 
 (defn ->ClientOverrideConfiguration
   ^ClientOverrideConfiguration
@@ -217,18 +218,22 @@
     (instance? File src) src
     (string? src) (new File ^String src)
     (instance? Path) (.toFile ^Path src)
-    ;; TODO error
-    :else (throw (ex-info "aaa" {}))))
+    :else (error! "wrong file: %s" (type src))))
 
-;; TODO: unify
+(defn ->Charset
+  ^Charset [x]
+  (cond
+    (instance? Charset x) x
+    (string? x) (Charset/forName x)
+    :else (error! "wrong charset parameter: %s" (type x))))
+
 (defn ->AsyncRequestBody
-  "
-  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/core/async/AsyncRequestBody.html
-  "
-  ^AsyncRequestBody [src contentLength]
+  ^AsyncRequestBody [src contentLength charset]
   (cond
     (string? src)
-    (AsyncRequestBody/fromString src) ;; TODO charset
+    (if charset
+      (AsyncRequestBody/fromString src (->Charset charset))
+      (AsyncRequestBody/fromString src StandardCharsets/UTF_8))
 
     (instance? File src)
     (AsyncRequestBody/fromFile ^File src)
@@ -245,19 +250,16 @@
     (instance? InputStream src)
     (AsyncRequestBody/fromInputStream src contentLength)
 
-    :else ;; TODO error
-    (throw (ex-info "aaa" {})))
-
-  )
+    :else
+    (error! "wrong async body parameter: %s" (type src))))
 
 (defn ->RequestBody
-  "
-  https://docs.aws.amazon.com/java/api/latest/software/amazon/awssdk/core/sync/RequestBody.html
-  "
-  ^RequestBody [src contentLength]
+  ^RequestBody [src contentLength charset]
   (cond
     (string? src)
-    (RequestBody/fromString src) ;; TODO charset
+    (if charset
+      (RequestBody/fromString src (->Charset charset))
+      (RequestBody/fromString src StandardCharsets/UTF_8))
 
     (instance? File src)
     (RequestBody/fromFile ^File src)
@@ -274,8 +276,8 @@
     (instance? InputStream src)
     (RequestBody/fromInputStream src contentLength)
 
-    :else ;; TODO error
-    (throw (ex-info "aaa" {}))))
+    :else
+    (error! "wrong body parameter: %s" (type src))))
 
 (defn ->PutObjectRequest
   ^PutObjectRequest [opt]
@@ -449,11 +451,11 @@
       id
       displayName))
 
-  List ;; TODO move to common
+  List
   (->clj [this]
     (mapv proto/->clj this))
 
-  CompletableFuture ;; TODO move to common
+  CompletableFuture
   (->clj [this]
     (.thenApply this
                 (reify Function

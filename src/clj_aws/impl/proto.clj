@@ -1,4 +1,4 @@
-(ns clj-aws.proto)
+(ns clj-aws.impl.proto)
 
 (defprotocol IClojure
   (->clj [_]))
