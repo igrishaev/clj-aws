@@ -57,6 +57,7 @@
                                              CreateBucketRequest
                                              ListObjectsRequest
                                              ListObjectsV2Request
+                                             ListObjectsV2Response
                                              ListObjectsResponse
                                              ListBucketsResponse
                                              ListBucketsRequest
@@ -140,7 +141,7 @@
     headers
     (.headers headers)
 
-    (retryStrategy maxAttempts)
+    (or retryStrategy maxAttempts)
     (.retryStrategy (->RetryStrategy retryStrategy
                                      maxAttempts))
 
@@ -441,6 +442,23 @@
       nextMarker
       prefix
       clj/contents))
+
+  ListObjectsV2Response
+  (->clj [this]
+    (util/->map this
+      isTruncated
+      hasContents
+      clj/contents
+      name
+      prefix
+      delimiter
+      maxKeys
+      hasCommonPrefixes
+      encodingTypeAsString
+      keyCount
+      continuationToken
+      nextContinuationToken
+      startAfter))
 
   DeleteObjectResponse
   (->clj [this]

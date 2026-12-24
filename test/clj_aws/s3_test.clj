@@ -17,6 +17,15 @@
 (def ACONFIG
   (assoc CONFIG :async? true))
 
+(deftest test-client-opt ;; todo sync and async
+
+  (s3/with-client [s3 (assoc ACONFIG
+                             :maxAttempts 99)]
+    (is s3)
+    )
+
+  )
+
 (deftest test-list-buckets-result
   (s3/with-client [s3 CONFIG]
     (let [result (s3/listBuckets s3)]
@@ -213,7 +222,9 @@
         (is (= 1 result))
         )
 
-
+      (let [result (s3/listObjectsV2 s3 "bucket1")]
+        (is (= 1 result))
+        )
 
       #_
       (let [result (s3/headObject s3 "bucket1" "foo/bar/file_0.bin")]

@@ -58,28 +58,23 @@
          (when creds
            (s3/->AwsCredentialsProvider creds))
 
-         conf-params
+         client-params
          (util/capture retryStrategy
                        maxAttempts
                        headers
                        apiCallTimeout
                        apiCallAttemptTimeout)
 
-         ;; TODO
-         ;; configuration
-         ;; (s3/->ClientOverrideConfiguration conf-params)
+         client-config
+         (s3/->ClientOverrideConfiguration client-params)
 
          mp-params
          (util/capture thresholdInBytes
                        minimumPartSizeInBytes
                        apiCallBufferSizeInBytes)
 
-         ;; TODO
-         ;; mp-configuration
-         ;; (s3/->MultipartConfiguration mp-params)
-
-
-         ]
+         mp-config
+         (s3/->MultipartConfiguration mp-params)]
 
      (cond-> (if async?
                (S3AsyncClient/builder)
@@ -94,16 +89,14 @@
        endpoint
        (s3/call-builder endpointOverride (s3/->URI endpoint))
 
-       ;; TODO
-       ;; configuration
-       ;; (s3/call-builder overrideConfiguration configuration)
+       client-config
+       (s3/call-builder overrideConfiguration client-config)
 
        (and (some? multipartEnabled) async?)
        (s3/call-builder-async multipartEnabled multipartEnabled)
 
-       ;; TODO
-       ;; (and (some? multipartEnabled) async?)
-       ;; (s3/call-builder-async multipartConfiguration mp-configuration)
+       (and async? multipartEnabled)
+       (s3/call-builder-async multipartConfiguration mp-config)
 
        (some? forcePathStyle)
        (s3/call-builder forcePathStyle forcePathStyle)
