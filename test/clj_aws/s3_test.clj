@@ -248,15 +248,86 @@
                        (dissoc @result :contents)))))))))))
 
 
+(deftest test-list-objects-v2
+
+  (testing "sync"
+
+    (let [bucket (str (gensym "bucket"))]
+      (s3/with-client [s3 CONFIG]
+        (with-bucket [s3 bucket]
+          (spam-objects s3 bucket 10)
+
+          (testing "default"
+            (let [result (s3/listObjectsV2 s3 bucket)]
+              (is (= {:continuationToken nil
+                      :keyCount 10
+                      :encodingTypeAsString nil
+                      :maxKeys 1000
+                      :hasCommonPrefixes false
+                      :name bucket
+                      :nextContinuationToken nil
+                      :prefix nil
+                      :delimiter nil
+                      :startAfter nil
+                      :hasContents true
+                      :isTruncated false}
+                     (dissoc result :contents)))
+              (is (= {:checksumTypeAsString "FULL_OBJECT"
+                      :eTag "\"098f6bcd4621d373cade4e832627b4f6\""
+                      :hasChecksumAlgorithm true
+                      :key "foo/bar/file_0.bin"
+                      :lastModified any/Instant
+                      :owner nil
+                      :size 4
+                      :storageClassAsString "STANDARD"}
+                     (-> result :contents first)))))
+
+          (testing "paginate"
+            (let [result (s3/listObjectsV2 s3 bucket {:maxKeys 3})]
+              (is (= {:maxKeys 3
+                      :hasContents true
+                      :isTruncated true
+                      :nextContinuationToken "Zm9vL2Jhci9maWxlXzIuYmlu"}
+                     (select-keys result [:maxKeys
+                                          :hasContents
+                                          :isTruncated
+                                          :nextContinuationToken])))
+              (is (= 3
+                     (-> result :contents count))))
+
+            (let [result (s3/listObjectsV2 s3 bucket {:maxKeys 2
+                                                      :continuationToken "Zm9vL2Jhci9maWxlXzIuYmlu"})]
+              (is (= "foo/bar/file_3.bin"
+                     (-> result :contents first :key)))
+              (is (= 2
+                     (-> result :contents count)))))
+
+          (testing "async"
+            (s3/with-client [s3 aCONFIG]
+              (let [result (s3/listObjectsV2 s3 bucket)]
+                (is (= {:continuationToken nil
+                        :keyCount 10
+                        :encodingTypeAsString nil
+                        :maxKeys 1000
+                        :hasCommonPrefixes false
+                        :name bucket
+                        :nextContinuationToken nil
+                        :prefix nil
+                        :delimiter nil
+                        :startAfter nil
+                        :hasContents true
+                        :isTruncated false}
+                       (dissoc @result :contents)))))))))))
+
+
 ;; get object bytes
 ;; get object stream
 ;; get object file
 ;; get object temp file
 ;; put object string bytes bb input-stream (len nil) path
-;; list objects v2
-;; list objects v2 paginator
 ;; delete object
 ;; list buckets paginator
+;; list objects v2 paginator
 ;; presign url
 
 
