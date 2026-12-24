@@ -17,7 +17,8 @@
             InputStream)
    (java.nio ByteBuffer)
    (java.nio.file Path)
-   (software.amazon.awssdk.auth.credentials AwsCredentialsProvider)
+   (software.amazon.awssdk.auth.credentials AwsCredentialsProvider
+                                            )
 
    (software.amazon.awssdk.core.sync RequestBody)
    (software.amazon.awssdk.core.async AsyncRequestBody)
@@ -310,6 +311,71 @@
   (util/build HeadBucketRequest opt
               [bucket
                expectedBucketOwner]))
+
+
+(extend-protocol proto/IClient
+
+  S3Client
+
+  (listObjects [this bucket]
+    (proto/listObjects this bucket nil))
+
+  (listObjects [this bucket opt]
+    (let [request (-> opt
+                      (with-bucket bucket)
+                      (->ListObjectsRequest))]
+      (.listObjects this request)))
+
+  S3AsyncClient
+
+  (listObjects [this bucket]
+    (proto/listObjects this bucket nil))
+
+  (listObjects [this bucket opt]
+    (let [request (-> opt
+                      (with-bucket bucket)
+                      (->ListObjectsRequest))]
+      (.listObjects this request)))
+
+  )
+
+(extend-protocol proto/IBuilder
+
+  S3ClientBuilder
+  (credentialsProvider [this ^AwsCredentialsProvider provider]
+    (.credentialsProvider this provider))
+  (region [this region]
+    (.region this region))
+  (endpointOverride [this uri]
+    (.endpointOverride this uri))
+  (multipartEnabled [this flag]
+    (throw (ex-info "aaa" {})))
+  (multipartConfiguration [this config]
+    (throw (ex-info "aaa" {})))
+  (forcePathStyle [this flag]
+    (.forcePathStyle this flag))
+  (build [this]
+    (.build this))
+
+  S3AsyncClientBuilder
+  (credentialsProvider [this ^AwsCredentialsProvider provider]
+    (.credentialsProvider this provider))
+  (region [this region]
+    (.region this region))
+  (endpointOverride [this uri]
+    (.endpointOverride this uri))
+  (multipartEnabled [this flag]
+    (.multipartEnabled this flag))
+  (multipartConfiguration [this ^MultipartConfiguration config]
+    (.multipartConfiguration this config))
+  (forcePathStyle [this flag]
+    (.forcePathStyle this flag))
+  (build [this]
+    (.build this))
+
+
+  )
+
 
 (extend-protocol proto/IAsync
   S3Client (async? [_] false)

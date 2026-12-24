@@ -87,8 +87,8 @@
                       minimumPartSizeInBytes
                       apiCallBufferSizeInBytes)
 
-         ;; mp-configuration
-         ;; (s3/->MultipartConfiguration mp-params)
+         multipartConfiguration
+         (s3/->MultipartConfiguration mp-params)
 
 
          ]
@@ -98,28 +98,28 @@
                (S3Client/builder))
 
        provider
-       (s3/call-builder credentialsProvider provider)
+       (proto/credentialsProvider provider)
 
        region
-       (s3/call-builder region (Region/of region))
+       (proto/region (Region/of region))
 
        endpoint
-       (s3/call-builder endpointOverride (URI/create endpoint))
+       (proto/endpointOverride (URI/create endpoint))
 
        ;; configuration
        ;; (s3/call-builder overrideConfiguration configuration)
 
-       (and (some? multipartEnabled) async?)
-       (s3/call-builder-async multipartEnabled multipartEnabled)
+       multipartEnabled
+       (proto/multipartEnabled multipartEnabled)
 
-       ;; (and (some? multipartEnabled) async?)
-       ;; (s3/call-builder-async multipartConfiguration mp-configuration)
+       multipartConfiguration
+       (proto/multipartConfiguration multipartConfiguration)
 
        (some? forcePathStyle)
-       (s3/call-builder forcePathStyle forcePathStyle)
+       (proto/forcePathStyle forcePathStyle)
 
        :finally
-       (s3/call-builder build)))))
+       (proto/build)))))
 
 (defmacro with-client [[bind opt] & body]
   `(let [~bind (client ~opt)]
