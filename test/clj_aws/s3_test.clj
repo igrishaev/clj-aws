@@ -215,28 +215,96 @@
 
 
 
+      #_
       (let [result (s3/headObject s3 "bucket1" "foo/bar/file_0.bin")]
         (is (= 1 result))
         )
 
       #_
       (let [result (s3/getObjectAsBytes s3 "bucket1" "foo/bar/file_0.bin")]
-        (is (= 1 result))
+        (is (= 33 result))
         )
 
       #_
       (let [result (s3/getObjectAsStream s3 "bucket1" "foo/bar/file_0.bin")]
-        (is (= 1 result))
+        (is (= 55 result))
         )
 
-
-      (let [result (s3/getObjectAsFile s3 "bucket1" "foo/bar/file_0.bin" "foo2.txt")]
+      (let [file (format "%s.bin" (random-uuid))
+            result (s3/getObjectAsFile s3 "bucket1" "foo/bar/file_0.bin" file)]
         (is (= 1 result))
         )
 
       #_
       (let [result (s3/deleteObject s3 "bucket1" "foo/bar/file_0.bin")]
         (is (= 1 result))
+        )
+
+
+
+
+      )
+
+
+
+
+
+    )
+
+
+)
+
+
+(deftest test-object-pipeline-async
+
+  (let [bodies ["test"
+                (-> "test" .getBytes)
+                ;; (-> "test" .getBytes io/input-stream)
+
+                ;; file
+                ;; path
+                ;; bb
+                ;; input stream
+                ;; something else
+                ]]
+
+    (s3/with-client [s3 ACONFIG]
+
+      (doseq [[i body] (enumerate bodies)]
+        (testing (format "put object sync %s %s" i (type body))
+          (let [key (format "foo/bar/file_%s.bin" i)
+                result (s3/putObject s3 "bucket1" key body)]
+            (is (map? @result)))))
+
+      #_
+      (let [result (s3/listObjects s3 "bucket1")]
+        (is (= 1 result))
+        )
+
+
+
+      (let [result (s3/headObject s3 "bucket1" "foo/bar/file_0.bin")]
+        (is (= 1 @result))
+        )
+
+      #_
+      (let [result (s3/getObjectAsBytes s3 "bucket1" "foo/bar/file_0.bin")]
+        (is (= 1 @result))
+        )
+
+      #_
+      (let [result (s3/getObjectAsStream s3 "bucket1" "foo/bar/file_0.bin")]
+        (is (= 1 @result))
+        )
+
+
+      (let [file (format "%s.bin" (random-uuid))
+            result (s3/getObjectAsFile s3 "bucket1" "foo/bar/file_0.bin" file)]
+        (is (= 1 @result))
+        )
+
+      (let [result (s3/deleteObject s3 "bucket1" "foo/bar/file_0.bin")]
+        (is (= 1 @result))
         )
 
 

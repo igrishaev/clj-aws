@@ -156,24 +156,18 @@
             (s3/->ResponseTransformer :toInputStream timeout)]
         (s3/call-client-sync s3 getObject request transformer)))))
 
-(defn getObjectAsFile ;; TODO Path
+(defn getObjectAsFile
   [s3 bucket key file & [opt]]
   (let [request
         (-> opt
             (s3/with-bucket bucket)
             (s3/with-key key)
-            (s3/->GetObjectRequest))]
-    (if (proto/async? s3)
-      (let [transformer
-            (-> file
-                s3/->File
-                s3/->AsyncResponseTransformer)]
-        (s3/call-client-async s3 getObject request transformer))
-      (let [transformer
-            (-> file
-                s3/->File
-                s3/->ResponseTransformer)]
-        (s3/call-client-sync s3 getObject request transformer)))))
+            (s3/->GetObjectRequest))
+
+        path
+        (s3/->Path file)]
+
+    (s3/call-client s3 getObject request path)))
 
 (defn getObjectAsTempFile
   [s3 bucket key & [{:as opt

@@ -235,6 +235,13 @@
     (instance? Path) (.toFile ^Path src)
     :else (error! "wrong file: %s" (type src))))
 
+(defn ->Path ^Path [x]
+  (cond
+    (instance? Path x) x
+    (instance? File x) (.toPath ^File x)
+    (string? x) (recur (new File ^String x))
+    :else (error! "wrong path: %s" x)))
+
 (defn ->Charset
   ^Charset [x]
   (cond
@@ -489,11 +496,13 @@
 
   ResponseInputStream
   (->clj [this]
-    [(-> this .response proto/->clj) this])
+    (let [response (-> this .response proto/->clj)]
+      (assoc response :content this)))
 
   ResponseBytes
   (->clj [this]
-    [(-> this .response proto/->clj) (.asByteArray this)])
+    (let [response (-> this .response proto/->clj)]
+      (assoc response :content (.asByteArray this))))
 
   HeadBucketResponse
   (->clj [this]
