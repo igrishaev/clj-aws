@@ -58,7 +58,7 @@
          (when creds
            (s3/->AwsCredentialsProvider creds))
 
-         client-params
+         client-config-params
          (util/capture retryStrategy
                        maxAttempts
                        headers
@@ -66,15 +66,15 @@
                        apiCallAttemptTimeout)
 
          client-config
-         (s3/->ClientOverrideConfiguration client-params)
+         (s3/->ClientOverrideConfiguration client-config-params)
 
-         mp-params
+         mp-config-params
          (util/capture thresholdInBytes
                        minimumPartSizeInBytes
                        apiCallBufferSizeInBytes)
 
          mp-config
-         (s3/->MultipartConfiguration mp-params)]
+         (s3/->MultipartConfiguration mp-config-params)]
 
      (cond-> (if async?
                (S3AsyncClient/builder)
@@ -246,4 +246,7 @@
 
 ;; presign URL
 ;; set http client
-;;
+;; future module
+;; file transfer
+;; better testing
+;; test input stream nil len

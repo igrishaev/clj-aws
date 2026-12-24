@@ -1,5 +1,7 @@
 (ns clj-aws.s3-test
   (:import
+   (software.amazon.awssdk.services.s3 S3Client
+                                       S3AsyncClient)
    (software.amazon.awssdk.services.s3.model NoSuchBucketException))
   (:require
    [clojure.java.io :as io]
@@ -14,58 +16,74 @@
   {:endpoint "http://localhost:9090"
    :forcePathStyle true})
 
-(def ACONFIG
+(def aCONFIG
   (assoc CONFIG :async? true))
 
-(deftest test-client-opt ;; todo sync and async
+(defn enumerate [coll]
+  (map-indexed vector coll))
 
-  (s3/with-client [s3 (assoc ACONFIG
-                             :maxAttempts 16
-                             :retryStrategy :adaptive
-                             :multipartEnabled true
-                             )]
-    (is s3)
-    )
+(deftest test-client-opt
 
-  )
+  (let [params
+        {:retryStrategy :adaptive
+         :maxAttempts 16
+         :headers {"foo" "bar"
+                   "abc" "xyz"
+                   "test" 42
+                   "lol" nil}
+         :apiCallTimeout 5000
+         :apiCallAttemptTimeout 10000
+         :multipartEnabled true
+         :thresholdInBytes (* 8 1024 1024)
+         :minimumPartSizeInBytes 16
+         :apiCallBufferSizeInBytes (* 8 1024 1024)}]
+
+    (testing "sync"
+      (s3/with-client [s3 (merge CONFIG params)]
+        (is (instance? S3Client s3))))
+
+    (testing "async"
+      (s3/with-client [s3 (merge aCONFIG params)]
+        (is (instance? S3AsyncClient s3))))))
 
 (deftest test-list-buckets-result
-  (s3/with-client [s3 CONFIG]
-    (let [result (s3/listBuckets s3)]
-      (is (= {:buckets
-              [{:bucketArn nil
-                :bucketRegion "us-east-1"
-                :creationDate any/Instant
-                :name "bucket1"}
-               {:bucketArn nil
-                :bucketRegion "us-east-1"
-                :creationDate any/Instant
-                :name "bucket2"}
-               {:bucketArn nil
-                :bucketRegion "us-east-1"
-                :creationDate any/Instant
-                :name "bucket3"}
-               {:bucketArn nil
-                :bucketRegion "us-east-1"
-                :creationDate any/Instant
-                :name "bucket4"}
-               {:bucketArn nil
-                :bucketRegion "us-east-1"
-                :creationDate any/Instant
-                :name "bucket5"}]
-              :continuationToken nil
-              :hasBuckets true
-              :owner
-              {:id any/string
-               :displayName nil}
-              :prefix nil}
-             result)))))
+  (let [result {:buckets
+                [{:bucketArn nil
+                  :bucketRegion "us-east-1"
+                  :creationDate any/Instant
+                  :name "bucket1"}
+                 {:bucketArn nil
+                  :bucketRegion "us-east-1"
+                  :creationDate any/Instant
+                  :name "bucket2"}
+                 {:bucketArn nil
+                  :bucketRegion "us-east-1"
+                  :creationDate any/Instant
+                  :name "bucket3"}
+                 {:bucketArn nil
+                  :bucketRegion "us-east-1"
+                  :creationDate any/Instant
+                  :name "bucket4"}
+                 {:bucketArn nil
+                  :bucketRegion "us-east-1"
+                  :creationDate any/Instant
+                  :name "bucket5"}]
+                :continuationToken nil
+                :hasBuckets true
+                :owner
+                {:id any/string
+                 :displayName nil}
+                :prefix nil}]
 
-(deftest test-list-buckets-async
-  (s3/with-client [s3 ACONFIG]
-    (let [result (s3/listBuckets s3)]
-      (is (future? result))
-      (is (map? @result)))))
+    (testing "sync"
+      (s3/with-client [s3 CONFIG]
+        (is (= result (s3/listBuckets s3)))))
+
+    (testing "async"
+      (s3/with-client [s3 aCONFIG]
+        (let [response (s3/listBuckets s3)]
+          (is (future? response))
+          (is (= result @response)))))))
 
 (deftest test-list-buckets-iter-manually
   (s3/with-client [s3 CONFIG]
@@ -88,102 +106,160 @@
         (is (= #{"bucket3" "bucket4" "bucket5"}
                (set (map :name (-> result2 :buckets)))))))))
 
+(deftest test-head-bucket
 
-#_ ;; TODO
-(deftest test-list-bucket-paginate
+  (let [result
+        {:accessPointAlias nil
+         :bucketArn nil
+         :bucketLocationName nil
+         :bucketLocationType nil
+         :bucketRegion "us-east-1"}]
+
+    (testing "sync"
+      (s3/with-client [s3 CONFIG]
+        (is (= result (s3/headBucket s3 "bucket1")))))
+
+    (testing "async"
+      (s3/with-client [s3 aCONFIG]
+        (is (= result @(s3/headBucket s3 "bucket1")))))
+
+    (testing "sync missing"
+      (s3/with-client [s3 CONFIG]
+        (try
+          (s3/headBucket s3 "bucket_aaa")
+          (is false)
+          (catch NoSuchBucketException e
+            (is (-> e
+                    (ex-message)
+                    (str/includes? "Service: S3, Status Code: 404")))))))
+
+    (testing "async missing"
+      (s3/with-client [s3 aCONFIG]
+        (try
+          @(s3/headBucket s3 "bucket_aaa")
+          (is false)
+          (catch Exception e
+            (is (-> e
+                    (ex-cause)
+                    (ex-message)
+                    (str/includes? "Service: S3, Status Code: 404")))))))))
+
+
+(deftest test-create-delete-bucket
+
   (testing "sync"
-    (s3/with-client [s3 CONFIG]
-      (let [paginator
-            (s3/listBucketsPaginator s3 {:maxBuckets 3})]
-
-        (is (instance? clojure.lang.LazySeq paginator))
-
-        (let [[r1 r2 r3] paginator]
-
-          (is (= #{"bucket1" "bucket2" "bucket3"}
-                 (->> r1
-                      (:buckets)
-                      (map :name)
-                      (set))))
-
-          (is (= #{"bucket4" "bucket5"}
-                 (->> r2
-                      (:buckets)
-                      (map :name)
-                      (set))))
-
-          (is (nil? r3))))))
+    (let [bucket (str (gensym "bucket"))
+          response {:location (format "/%s" bucket)
+                    :bucketArn nil}]
+      (s3/with-client [s3 CONFIG]
+        (is (= response (s3/createBucket s3 bucket)))
+        (is (= {} (s3/deleteBucket s3 bucket))))))
 
   (testing "async"
-    (s3/with-client [s3 ACONFIG]
-      (let [paginator
-            (s3/listBucketsPaginator s3 {:maxBuckets 3})]
+    (let [bucket (str (gensym "bucket"))
+          response {:location (format "/%s" bucket)
+                    :bucketArn nil}]
+      (s3/with-client [s3 aCONFIG]
+        (is (= response @(s3/createBucket s3 bucket)))
+        (is (= {} @(s3/deleteBucket s3 bucket)))))))
 
-        (Thread/sleep 2000)
+(defn spam-objects [s3 bucket n]
+  (dotimes [i n]
+    (let [key (format "foo/bar/file_%s.bin" i)]
+      (s3/putObject s3 bucket key "test"))))
 
-        (is (= 1 @paginator))
+(defmacro with-bucket [[s3 bucket] & body]
+  `(let [s3# ~s3 bucket# ~bucket]
+     (s3/createBucket s3# bucket#)
+     (try
+       ~@body ;; TODO cleanup bucket
+       (finally
+         #_
+         (s3/deleteBucket s3# bucket#)))))
 
-        ))))
+(deftest test-list-objects
 
-;; head object
+  (testing "sync"
+
+    (let [bucket (str (gensym "bucket"))]
+      (s3/with-client [s3 CONFIG]
+        (with-bucket [s3 bucket]
+          (spam-objects s3 bucket 10)
+
+          (testing "default"
+            (let [result (s3/listObjects s3 bucket)]
+              (is (= {:nextMarker nil
+                      :encodingTypeAsString nil
+                      :maxKeys 1000
+                      :name bucket
+                      :marker nil
+                      :prefix nil
+                      :delimiter nil
+                      :hasContents true
+                      :isTruncated false}
+                     (dissoc result :contents)))
+              (is (= {:key "foo/bar/file_0.bin"
+                      :storageClassAsString "STANDARD"
+                      :eTag "\"098f6bcd4621d373cade4e832627b4f6\""
+                      :size 4
+                      :hasChecksumAlgorithm true
+                      :checksumTypeAsString "FULL_OBJECT"
+                      :lastModified any/Instant
+                      :owner {:id "79a59df900b949e55d96a1e698fbacedfd6e09d98eacf8f8d5218e7cd47ef2be"
+                              :displayName nil}}
+                     (-> result :contents first)))))
+
+          (testing "paginate"
+            (let [result (s3/listObjects s3 bucket {:maxKeys 3})]
+              (is (= {:nextMarker "foo/bar/file_2.bin"
+                      :encodingTypeAsString nil
+                      :maxKeys 3
+                      :name bucket
+                      :marker nil
+                      :prefix nil
+                      :delimiter nil
+                      :hasContents true
+                      :isTruncated true}
+                     (dissoc result :contents)))
+              (is (= "foo/bar/file_0.bin"
+                     (-> result :contents first :key)))
+              (is (= 3
+                     (-> result :contents count))))
+
+            (let [result (s3/listObjects s3 bucket {:maxKeys 2
+                                                    :marker "foo/bar/file_2.bin"})]
+              (is (= "foo/bar/file_3.bin"
+                     (-> result :contents first :key)))
+              (is (= 2
+                     (-> result :contents count)))))
+
+          (testing "async"
+            (s3/with-client [s3 aCONFIG]
+              (let [result (s3/listObjects s3 bucket)]
+                (is (= {:nextMarker nil
+                        :encodingTypeAsString nil
+                        :maxKeys 1000
+                        :name bucket
+                        :marker nil
+                        :prefix nil
+                        :delimiter nil
+                        :hasContents true
+                        :isTruncated false}
+                       (dissoc @result :contents)))))))))))
+
+
 ;; get object bytes
 ;; get object stream
 ;; get object file
 ;; get object temp file
-;; put object
-;; list objects
+;; put object string bytes bb input-stream (len nil) path
 ;; list objects v2
 ;; list objects v2 paginator
 ;; delete object
-;; list buckets
 ;; list buckets paginator
-;; delete bucket
-;; create bucket
 ;; presign url
 
 
-(deftest test-head-bucket
-
-  (testing "sync"
-    (s3/with-client [s3 CONFIG]
-      (let [result (s3/headBucket s3 "bucket1")]
-        (is (= {:accessPointAlias nil
-                :bucketArn nil
-                :bucketLocationName nil
-                :bucketLocationType nil
-                :bucketRegion "us-east-1"}
-               result)))))
-
-  (testing "async"
-    (s3/with-client [s3 ACONFIG]
-      (let [result (s3/headBucket s3 "bucket1")]
-        (is (= {:accessPointAlias nil
-                :bucketArn nil
-                :bucketLocationName nil
-                :bucketLocationType nil
-                :bucketRegion "us-east-1"}
-               @result)))))
-
-  (testing "sync missing"
-    (s3/with-client [s3 CONFIG]
-      (try
-        (s3/headBucket s3 "bucket_aaa")
-        (is false)
-        (catch NoSuchBucketException e
-          (is (-> e
-                  (ex-message)
-                  (str/includes? "Service: S3, Status Code: 404")))))))
-
-  (testing "async missing"
-    (s3/with-client [s3 ACONFIG]
-      (try
-        @(s3/headBucket s3 "bucket_aaa")
-        (is false)
-        (catch Exception e
-          (is (-> e
-                  (ex-cause)
-                  (ex-message)
-                  (str/includes? "Service: S3, Status Code: 404"))))))))
 
 #_
 (deftest test-head-object
@@ -195,9 +271,6 @@
           ))))
   )
 
-
-(defn enumerate [coll]
-  (map-indexed vector coll))
 
 (deftest test-object-pipeline-sync
 
@@ -282,7 +355,7 @@
                 ;; something else
                 ]]
 
-    (s3/with-client [s3 ACONFIG]
+    (s3/with-client [s3 aCONFIG]
 
       (doseq [[i body] (enumerate bodies)]
         (testing (format "put object sync %s %s" i (type body))
@@ -349,7 +422,7 @@
   #_
   (testing "async"
     (let [content (.getBytes "hello")]
-      (s3/with-client [s3 ACONFIG]
+      (s3/with-client [s3 aCONFIG]
         (let [result (s3/putObject s3 "bucket1" "foo/file2" content)]
           (is (= {:bucketKeyEnabled nil
                   :checksumTypeAsString nil
@@ -362,3 +435,40 @@
 
 
 ;; test input stream content-length nil
+
+
+#_
+(deftest test-list-bucket-paginate
+  (testing "sync"
+    (s3/with-client [s3 CONFIG]
+      (let [paginator
+            (s3/listBucketsPaginator s3 {:maxBuckets 3})]
+
+        (is (instance? clojure.lang.LazySeq paginator))
+
+        (let [[r1 r2 r3] paginator]
+
+          (is (= #{"bucket1" "bucket2" "bucket3"}
+                 (->> r1
+                      (:buckets)
+                      (map :name)
+                      (set))))
+
+          (is (= #{"bucket4" "bucket5"}
+                 (->> r2
+                      (:buckets)
+                      (map :name)
+                      (set))))
+
+          (is (nil? r3))))))
+
+  (testing "async"
+    (s3/with-client [s3 aCONFIG]
+      (let [paginator
+            (s3/listBucketsPaginator s3 {:maxBuckets 3})]
+
+        (Thread/sleep 2000)
+
+        (is (= 1 @paginator))
+
+        ))))

@@ -14,7 +14,7 @@
    (java.nio.charset Charset
                      StandardCharsets)
    (java.time Duration)
-   (java.util List)
+   (java.util List Map)
    (java.util.function Function)
    (java.util.concurrent CompletableFuture)
    (java.io File
@@ -53,8 +53,10 @@
                                              GetObjectResponse
                                              HeadObjectResponse
                                              DeleteBucketRequest
+                                             DeleteBucketResponse
                                              DeleteObjectRequest
                                              CreateBucketRequest
+                                             CreateBucketResponse
                                              ListObjectsRequest
                                              ListObjectsV2Request
                                              ListObjectsV2Response
@@ -128,6 +130,16 @@
     (int? x) (Duration/ofMillis (long x))
     :else (error! "wrong duration: %s" (type x))))
 
+(defn ->Headers ^Map [headers]
+  ;; must be a map of String->[String]
+  (reduce-kv
+   (fn [acc k v]
+     (if (and k v)
+       (assoc acc k [(str v)])
+       acc))
+   {}
+   headers))
+
 (defn ->ClientOverrideConfiguration
   ^ClientOverrideConfiguration
   [{:keys [retryStrategy
@@ -139,7 +151,7 @@
   (cond-> (ClientOverrideConfiguration/builder)
 
     headers
-    (.headers headers)
+    (.headers (->Headers headers))
 
     (or retryStrategy maxAttempts)
     (.retryStrategy (->RetryStrategy retryStrategy
@@ -541,8 +553,7 @@
       lastModified
       clj/owner
       size
-      storageClassAsString
-      checksumType))
+      storageClassAsString))
 
   Bucket
   (->clj [this]
@@ -568,6 +579,16 @@
                 (reify Function
                   (apply [_ content]
                     (proto/->clj content)))))
+
+  CreateBucketResponse
+  (->clj [this]
+    (util/->map this
+      location
+      bucketArn))
+
+  DeleteBucketResponse
+  (->clj [this]
+    (util/->map this))
 
   ListBucketsResponse
   (->clj [this]
