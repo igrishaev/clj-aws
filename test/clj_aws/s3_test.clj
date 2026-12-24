@@ -215,7 +215,6 @@
 
 
 
-      #_
       (let [result (s3/headObject s3 "bucket1" "foo/bar/file_0.bin")]
         (is (= 1 result))
         )
@@ -231,7 +230,7 @@
         )
 
 
-      (let [result (s3/getObjectAsFile s3 "bucket1" "foo/bar/file_0.bin" "foo.txt")]
+      (let [result (s3/getObjectAsFile s3 "bucket1" "foo/bar/file_0.bin" "foo2.txt")]
         (is (= 1 result))
         )
 
