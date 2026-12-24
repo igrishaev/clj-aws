@@ -320,12 +320,19 @@
                        (dissoc @result :contents)))))))))))
 
 
+(deftest put-head-delete-object
+
+  (testing "sync"
+    )
+  )
+
+
 ;; get object bytes
 ;; get object stream
 ;; get object file
 ;; get object temp file
 ;; put object string bytes bb input-stream (len nil) path
-;; delete object
+;; put/head/delete object
 ;; list buckets paginator
 ;; list objects v2 paginator
 ;; presign url
