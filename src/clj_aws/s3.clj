@@ -4,21 +4,8 @@
    [clj-aws.impl.util :as util]
    [clj-aws.impl.proto :as proto])
   (:import
-   (java.io File)
-   (java.net URI)
-   (software.amazon.awssdk.core.async AsyncRequestBody
-                                      AsyncResponseTransformer)
-   (software.amazon.awssdk.core.sync RequestBody
-                                     ResponseTransformer)
-   (software.amazon.awssdk.regions Region)
    (software.amazon.awssdk.services.s3 S3Client
-                                       S3ClientBuilder
-                                       S3AsyncClient
-                                       S3AsyncClientBuilder)
-   (software.amazon.awssdk.auth.credentials AwsBasicCredentials
-                                            AwsSessionCredentials
-                                            StaticCredentialsProvider)
-   (software.amazon.awssdk.services.s3.model PutObjectRequest)))
+                                       S3AsyncClient)))
 
 (set! *warn-on-reflection* true)
 
@@ -61,16 +48,14 @@
    (let [creds
          (cond
            (and accessKey secretKey sessionToken)
-           (AwsSessionCredentials/create accessKey
-                                         secretKey
-                                         sessionToken)
+           (s3/->AwsCredentials accessKey secretKey sessionToken)
+
            (and accessKey secretKey)
-           (AwsBasicCredentials/create accessKey
-                                       secretKey))
+           (s3/->AwsCredentials accessKey secretKey))
 
          provider
          (when creds
-           (StaticCredentialsProvider/create creds))
+           (s3/->AwsCredentialsProvider creds))
 
          conf-params
          (util/capture retryStrategy
@@ -103,10 +88,10 @@
        (s3/call-builder credentialsProvider provider)
 
        region
-       (s3/call-builder region (Region/of region))
+       (s3/call-builder region (s3/->Region region))
 
        endpoint
-       (s3/call-builder endpointOverride (URI/create endpoint))
+       (s3/call-builder endpointOverride (s3/->URI endpoint))
 
        ;; TODO
        ;; configuration
@@ -147,9 +132,9 @@
                     (s3/with-key key)
                     (s3/->GetObjectRequest))]
     (if (proto/async? s3)
-      (let [transformer (AsyncResponseTransformer/toBytes)]
+      (let [transformer (s3/->AsyncResponseTransformer :toBytes)]
         (s3/call-client-async s3 getObject request transformer))
-      (let [transformer (ResponseTransformer/toBytes)]
+      (let [transformer (s3/->ResponseTransformer :toBytes)]
         (s3/call-client-sync s3 getObject request transformer)))))
 
 (defn getObjectAsStream
@@ -163,12 +148,11 @@
                     (s3/->GetObjectRequest))]
 
     (if (proto/async? s3)
-      (let [transformer (AsyncResponseTransformer/toBlockingInputStream)]
+      (let [transformer
+            (s3/->AsyncResponseTransformer :toBlockingInputStream)]
         (s3/call-client-async s3 getObject request transformer))
       (let [transformer
-            (if timeout
-              (ResponseTransformer/toInputStream (s3/->Duration timeout))
-              (ResponseTransformer/toInputStream))]
+            (s3/->ResponseTransformer :toInputStream timeout)]
         (s3/call-client-sync s3 getObject request transformer)))))
 
 (defn getObjectAsFile
@@ -179,9 +163,15 @@
             (s3/with-key key)
             (s3/->GetObjectRequest))]
     (if (proto/async? s3)
-      (let [transformer (AsyncResponseTransformer/toFile (s3/->File file))]
+      (let [transformer
+            (-> file
+                s3/->File
+                s3/->AsyncResponseTransformer)]
         (s3/call-client-async s3 getObject request transformer))
-      (let [transformer (ResponseTransformer/toFile (s3/->File file))]
+      (let [transformer
+            (-> file
+                s3/->File
+                s3/->ResponseTransformer)]
         (s3/call-client-sync s3 getObject request transformer)))))
 
 (defn getObjectAsTempFile
@@ -207,9 +197,11 @@
             (s3/with-key key)
             (s3/->PutObjectRequest))]
     (if (proto/async? s3)
-      (let [request-body (s3/->AsyncRequestBody body contentLength charset)]
+      (let [request-body
+            (s3/->AsyncRequestBody body contentLength charset)]
         (s3/call-client-async s3 putObject request request-body))
-      (let [request-body (s3/->RequestBody body contentLength charset)]
+      (let [request-body
+            (s3/->RequestBody body contentLength charset)]
         (s3/call-client-sync s3 putObject request request-body)))))
 
 (defn listObjects [s3 bucket & [opt]]

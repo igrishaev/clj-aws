@@ -3,12 +3,14 @@
    [clj-aws.impl.proto :as proto]
    [clj-aws.impl.util :as util :refer [error!]])
   (:import
+   (java.net URI)
    (software.amazon.awssdk.services.s3.multipart MultipartConfiguration)
    (software.amazon.awssdk.core.client.config ClientOverrideConfiguration)
    (software.amazon.awssdk.retries StandardRetryStrategy
                                    AdaptiveRetryStrategy)
    (software.amazon.awssdk.retries.api RetryStrategy
                                        RetryStrategy$Builder)
+   (software.amazon.awssdk.regions Region)
    (java.nio.charset Charset
                      StandardCharsets)
    (java.time Duration)
@@ -19,10 +21,16 @@
             InputStream)
    (java.nio ByteBuffer)
    (java.nio.file Path)
-   (software.amazon.awssdk.auth.credentials AwsCredentialsProvider)
+   (software.amazon.awssdk.auth.credentials AwsCredentials
+                                            AwsBasicCredentials
+                                            AwsSessionCredentials
+                                            StaticCredentialsProvider
+                                            AwsCredentialsProvider)
 
-   (software.amazon.awssdk.core.sync RequestBody)
-   (software.amazon.awssdk.core.async AsyncRequestBody)
+   (software.amazon.awssdk.core.sync RequestBody
+                                     ResponseTransformer)
+   (software.amazon.awssdk.core.async AsyncRequestBody
+                                      AsyncResponseTransformer)
    (software.amazon.awssdk.core ResponseBytes
                                 ResponseInputStream)
    (software.amazon.awssdk.services.s3 S3Client
@@ -105,6 +113,12 @@
 
       :finally
       (.build))))
+
+(defn ->URI ^URI [x]
+  (cond
+    (instance? URI x) x
+    (string? x) (URI/create x)
+    :else (error! "wrong URI: %s" x)))
 
 (defn ->Duration ^Duration [x]
   (cond
@@ -279,6 +293,39 @@
     :else
     (error! "wrong body parameter: %s" (type src))))
 
+(defn ->AsyncResponseTransformer
+  ^AsyncResponseTransformer [x]
+  (case x
+    (:toBytes)
+    (AsyncResponseTransformer/toBytes)
+
+    (:toBlockingInputStream)
+    (AsyncResponseTransformer/toBlockingInputStream)
+
+    (cond
+      (instance? File x)
+      (AsyncResponseTransformer/toFile ^File x)
+
+      :else
+      (error! "wrong AsyncResponseTransformer value: %s" x))))
+
+(defn ->ResponseTransformer
+  ^ResponseTransformer [x & [duration]]
+  (case x
+    (:toBytes)
+    (ResponseTransformer/toBytes)
+
+    (:toInputStream)
+    (if duration
+      (ResponseTransformer/toInputStream (->Duration duration))
+      (ResponseTransformer/toInputStream))
+
+    (cond
+      (instance? File x)
+      (ResponseTransformer/toFile ^File x)
+      :else
+      (error! "wrong ResponseTransformer value: %s" x))))
+
 (defn ->PutObjectRequest
   ^PutObjectRequest [opt]
   (util/build PutObjectRequest opt
@@ -312,6 +359,26 @@
   (util/build HeadBucketRequest opt
               [bucket
                expectedBucketOwner]))
+
+(defn ->AwsCredentials
+  (^AwsCredentials [accessKey secretKey]
+   (AwsBasicCredentials/create accessKey secretKey))
+
+  (^AwsCredentials [accessKey secretKey sessionToken]
+   (AwsSessionCredentials/create accessKey
+                                 secretKey
+                                 sessionToken)))
+
+(defn ->AwsCredentialsProvider
+  ^AwsCredentialsProvider [creds]
+  (StaticCredentialsProvider/create creds))
+
+(defn ->Region
+  ^Region [x]
+  (cond
+    (instance? Region x) x
+    (string? x) (Region/of x)
+    :else (error! "wrong region: %s" x)))
 
 (extend-protocol proto/IAsync
   S3Client (async? [_] false)
