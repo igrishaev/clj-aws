@@ -20,7 +20,10 @@
 (deftest test-client-opt ;; todo sync and async
 
   (s3/with-client [s3 (assoc ACONFIG
-                             :maxAttempts 99)]
+                             :maxAttempts 16
+                             :retryStrategy :adaptive
+                             :multipartEnabled true
+                             )]
     (is s3)
     )
 
@@ -356,3 +359,6 @@
                   :size 5
                   :versionId nil}
                  @result)))))))
+
+
+;; test input stream content-length nil
