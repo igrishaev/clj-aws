@@ -129,9 +129,11 @@
           (-> opt
               (with-bucket bucket)
               (with-key key)
+              #_
               (->PutObjectRequest))
 
-          request-body
+          request-body nil
+          #_
           (->RequestBody body contentLength)]
 
       (->clj (.putObject this request request-body))))

@@ -21,7 +21,7 @@
        (for [sym syms]
          [(keyword sym) sym]))))
 
-(defmacro build [cls opt fields]
+(defmacro build [[cls opt] & fields]
   `(let [{:keys [~@(map unqualify fields)]} ~opt]
      (cond-> (~(symbol (str cls "/builder")))
        ~@(->flatten

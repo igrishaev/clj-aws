@@ -4,11 +4,12 @@
    [clj-aws.v2.s3.impl.proto :refer [->clj]]
    [clj-aws.v2.s3.impl.cls :as cls])
   (:import
+   (java.io File)
    (software.amazon.awssdk.services.s3 S3Client
                                        S3AsyncClient)
    (software.amazon.awssdk.core.sync ResponseTransformer)
    (software.amazon.awssdk.core.async AsyncResponseTransformer))
-)
+  )
 
 (alias 's3 'clj-aws.v2.s3)
 
@@ -38,10 +39,34 @@
      (call this headObject request)))
 
   (getObjectAsBytes
-    [this bucket key]
-    (s3/getObjectAsBytes this bucket key nil))
+   [this bucket key]
+   (s3/getObjectAsBytes this bucket key nil))
 
-  )
+  (getObjectAsStream
+   [this bucket key]
+   (s3/getObjectAsBytes this bucket key nil))
+
+  (getObjectAsFile
+   [this bucket key file]
+   (s3/getObjectAsFile this bucket key file nil))
+
+  (getObjectAsTempFile
+   [this bucket key]
+   (s3/getObjectAsTempFile this bucket key nil))
+
+  (getObjectAsTempFile
+   [this bucket key
+    {:as opt
+     :keys [prefix
+            suffix
+            deleteOnExit]
+     :or {prefix "aws_"
+          suffix ".s3"
+          deleteOnExit false}}]
+   (let [file (File/createTempFile prefix suffix)]
+     (when deleteOnExit
+       (.deleteOnExit file))
+     (s3/getObjectAsFile this bucket key file opt))))
 
 (extend-protocol s3/IClient
 
@@ -51,27 +76,79 @@
     [this bucket key opt]
 
     (let [request
-         (-> opt
-             (with-bucket bucket)
-             (with-key key)
-             (cls/->GetObjectRequest))
+          (-> opt
+              (with-bucket bucket)
+              (with-key key)
+              (cls/->GetObjectRequest))
 
-         transformer
-         (ResponseTransformer/toBytes)]
+          transformer
+          (ResponseTransformer/toBytes)]
 
       (call this getObject request transformer)))
+
+  (getObjectAsStream
+    [this bucket key opt]
+    (let [{:keys [timeout]}
+          opt
+
+          request
+          (-> opt
+              (with-bucket bucket)
+              (with-key key)
+              (cls/->GetObjectRequest))
+
+          transformer
+          (if timeout
+            (ResponseTransformer/toInputStream (cls/->Duration timeout))
+            (ResponseTransformer/toInputStream))]
+
+      (call this getObject request transformer)))
+
+  (getObjectAsFile
+    [this bucket key file opt]
+    (let [request
+          (-> opt
+              (with-bucket bucket)
+              (with-key key)
+              (cls/->GetObjectRequest))
+          transformer
+          (ResponseTransformer/toFile (cls/->File file))]
+      (call this getObject request transformer)))
+
+  ;; -----------
 
   S3AsyncClient
   (getObjectAsBytes
     [this bucket key opt]
-
     (let [request
-         (-> opt
-             (with-bucket bucket)
-             (with-key key)
-             (cls/->GetObjectRequest))
+          (-> opt
+              (with-bucket bucket)
+              (with-key key)
+              (cls/->GetObjectRequest))
+          transformer
+          (AsyncResponseTransformer/toBytes)]
+      (call this getObject request transformer)))
 
-         transformer
-         (AsyncResponseTransformer/toBytes)]
+  (getObjectAsStream
+    [this bucket key opt]
+    (let [request
+          (-> opt
+              (with-bucket bucket)
+              (with-key key)
+              (cls/->GetObjectRequest))
+          transformer
+          (AsyncResponseTransformer/toBlockingInputStream)]
+      (call this getObject request transformer)))
 
-      (call this getObject request transformer))))
+  (getObjectAsFile
+    [this bucket key file opt]
+    (let [request
+          (-> opt
+              (with-bucket bucket)
+              (with-key key)
+              (cls/->GetObjectRequest))
+          transformer
+          (AsyncResponseTransformer/toFile (cls/->File file))]
+      (call this getObject request transformer)))
+
+  )
