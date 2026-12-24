@@ -1,6 +1,7 @@
 (ns clj-aws.v2.s3.impl.client
   (:require
    [clj-aws.v2.s3.impl.util :as util :refer [error!]]
+   [clj-aws.v2.s3.impl.proto :as proto]
    [clj-aws.v2.s3.impl.cls :as cls])
   (:import
    (java.net URI)
@@ -34,6 +35,7 @@
   (-forcePathStyle [this flag])
   (-build [this]))
 
+#_
 (util/extend-multi IClientBuilder [S3ClientBuilder S3AsyncClientBuilder]
 
   (-credentialsProvider
@@ -61,14 +63,49 @@
 (extend-protocol IClientBuilder
 
   S3ClientBuilder
-  (-multipartEnabled [this flag] this)
-  (-multipartConfiguration [this config] this)
+  (-multipartEnabled
+    [this flag] this)
+  (-multipartConfiguration
+    [this config] this)
+  (-credentialsProvider
+    [this ^AwsCredentialsProvider provider]
+    (.credentialsProvider this provider))
+  (-region
+    [this region]
+    (.region this region))
+  (-overrideConfiguration
+    [this ^ClientOverrideConfiguration config]
+    (.overrideConfiguration this config))
+  (-endpointOverride
+    [this uri]
+    (.endpointOverride this uri))
+  (-forcePathStyle
+    [this flag]
+    (.forcePathStyle this flag))
+  (-build [this] (.build this))
 
   S3AsyncClientBuilder
   (-multipartEnabled [this flag]
     (.multipartEnabled this flag))
-  (-multipartConfiguration [this ^MultipartConfiguration config]
-    (.multipartConfiguration this config)))
+  (-multipartConfiguration
+    [this ^MultipartConfiguration config]
+    (.multipartConfiguration this config))
+  (-credentialsProvider
+   [this ^AwsCredentialsProvider provider]
+   (.credentialsProvider this provider))
+  (-region
+   [this region]
+   (.region this region))
+  (-overrideConfiguration
+   [this ^ClientOverrideConfiguration config]
+   (.overrideConfiguration this config))
+  (-endpointOverride
+   [this uri]
+   (.endpointOverride this uri))
+  (-forcePathStyle
+   [this flag]
+   (.forcePathStyle this flag))
+  (-build [this] (.build this)))
 
 
 (defn client
@@ -128,8 +165,9 @@
                        apiCallTimeout
                        apiCallAttemptTimeout)
 
-         configuration
-         (cls/->ClientOverrideConfiguration conf-params)
+         ;; TODO
+         ;; configuration
+         ;; (cls/->ClientOverrideConfiguration conf-params)
 
          mp-params
          (util/capture thresholdInBytes
@@ -149,11 +187,12 @@
        region
        (-region (Region/of region))
 
-       endpoint
-       (-endpointOverride (URI/create endpoint))
+       ;; TODO
+       ;; endpoint
+       ;; (-endpointOverride (URI/create endpoint))
 
-       configuration
-       (-overrideConfiguration configuration)
+       ;; configuration
+       ;; (-overrideConfiguration configuration)
 
        multipartEnabled
        (-multipartEnabled multipartEnabled)

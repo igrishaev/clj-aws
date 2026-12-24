@@ -66,7 +66,84 @@
    (let [file (File/createTempFile prefix suffix)]
      (when deleteOnExit
        (.deleteOnExit file))
-     (s3/getObjectAsFile this bucket key file opt))))
+     (s3/getObjectAsFile this bucket key file opt)))
+
+  (putObject
+   [this bucket key body]
+   (s3/putObject this bucket key body nil))
+
+  (listObjects
+   [this bucket]
+   (s3/listObjects this bucket nil))
+
+  (listObjects
+   [this bucket opt]
+   (let [request (-> opt
+                     (with-bucket bucket)
+                     (cls/->ListObjectsRequest))]
+     (call this listObjects request)))
+
+  (listObjectsV2
+    [this bucket]
+    (s3/listObjectsV2 this bucket nil))
+
+  (listObjectsV2
+   [this bucket opt]
+   (let [request (-> opt
+                     (with-bucket bucket)
+                     (cls/->ListObjectsV2Request))]
+     (call this listObjectsV2 request)))
+
+  (deleteObject
+   [this bucket key]
+   (s3/deleteObject this bucket key nil))
+
+  (deleteObject
+   [this bucket key opt]
+   (let [request (-> opt
+                     (with-bucket bucket)
+                     (with-key key)
+                     (cls/->DeleteObjectRequest))]
+     (call this deleteObject request)))
+
+  (listBuckets
+    [this] (s3/listBuckets this nil))
+
+   (listBuckets
+    [this opt]
+    (let [request (cls/->ListBucketsRequest opt)]
+      (call this listBuckets request)))
+
+   (headBucket
+    [this bucket] (s3/headBucket this bucket nil))
+
+   (headBucket
+    [this bucket opt]
+    (let [request (-> opt
+                      (with-bucket bucket)
+                      (cls/->HeadBucketRequest))]
+      (call this headBucket request)))
+
+   (deleteBucket
+    [this bucket] (s3/deleteBucket this bucket nil))
+
+   (deleteBucket
+    [this bucket opt]
+    (let [request (-> opt
+                      (with-bucket bucket)
+                      (with-key key)
+                      (cls/->DeleteBucketRequest))]
+      (call this deleteBucket request)))
+
+   (createBucket
+    [this bucket] (s3/createBucket this bucket nil))
+
+   (createBucket
+    [this bucket opt]
+    (let [request (-> opt
+                      (with-bucket bucket)
+                      (cls/->CreateBucketRequest))]
+      (call this createBucket request))))
 
 (extend-protocol s3/IClient
 
@@ -111,9 +188,28 @@
               (with-bucket bucket)
               (with-key key)
               (cls/->GetObjectRequest))
+
           transformer
           (ResponseTransformer/toFile (cls/->File file))]
+
       (call this getObject request transformer)))
+
+  (putObject
+    [this bucket key body opt]
+    (let [{:keys [contentLength
+                  charset]}
+          opt
+
+          request
+          (-> opt
+              (with-bucket bucket)
+              (with-key key)
+              (cls/->PutObjectRequest))
+
+          request-body
+          (cls/->RequestBody body contentLength charset)]
+
+      (call this putObject request request-body)))
 
   ;; -----------
 
@@ -125,8 +221,10 @@
               (with-bucket bucket)
               (with-key key)
               (cls/->GetObjectRequest))
+
           transformer
           (AsyncResponseTransformer/toBytes)]
+
       (call this getObject request transformer)))
 
   (getObjectAsStream
@@ -136,8 +234,10 @@
               (with-bucket bucket)
               (with-key key)
               (cls/->GetObjectRequest))
+
           transformer
           (AsyncResponseTransformer/toBlockingInputStream)]
+
       (call this getObject request transformer)))
 
   (getObjectAsFile
@@ -147,8 +247,27 @@
               (with-bucket bucket)
               (with-key key)
               (cls/->GetObjectRequest))
+
           transformer
           (AsyncResponseTransformer/toFile (cls/->File file))]
+
       (call this getObject request transformer)))
+
+  (putObject
+    [this bucket key body opt]
+    (let [{:keys [contentLength
+                  charset]}
+          opt
+
+          request
+          (-> opt
+              (with-bucket bucket)
+              (with-key key)
+              (cls/->PutObjectRequest))
+
+          request-body
+          (cls/->AsyncRequestBody body contentLength charset)]
+
+      (call this putObject request request-body)))
 
   )

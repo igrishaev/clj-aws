@@ -60,15 +60,15 @@ Options:
     [this bucket key]
     [this bucket key opt])
 
-  (putObject
+  (putObject ;; ok
     [this bucket key body]
     [this bucket key body opt])
 
-  (listObjects
+  (listObjects ;; ok
     [this bucket]
     [this bucket opt])
 
-  (listObjectsV2
+  (listObjectsV2 ;; ok
     [this bucket]
     [this bucket opt])
 
@@ -76,11 +76,11 @@ Options:
     [this bucket]
     [this bucket opt])
 
-  (deleteObject
+  (deleteObject ;; ok
     [this bucket key]
     [this bucket key opt])
 
-  (listBuckets
+  (listBuckets ;; ok
     [this]
     [this opt])
 
@@ -88,15 +88,15 @@ Options:
     [this]
     [this opt])
 
-  (headBucket
+  (headBucket ;; ok
     [this bucket]
     [this bucket opt])
 
-  (deleteBucket
+  (deleteBucket ;; ok
     [this bucket]
     [this bucket opt])
 
-  (createBucket
+  (createBucket ;; ok
     [this bucket]
     [this bucket opt])
 
