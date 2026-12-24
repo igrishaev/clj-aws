@@ -2,6 +2,7 @@
   (:import
    (software.amazon.awssdk.services.s3.model NoSuchBucketException))
   (:require
+   [clojure.java.io :as io]
    [clj-aws.s3 :as s3]
    [any.core :as any]
    [clojure.string :as str]
@@ -183,10 +184,15 @@
   )
 
 
-(deftest test-put-object-sync
+(defn enumerate [coll]
+  (map-indexed vector coll))
+
+(deftest test-object-pipeline-sync
 
   (let [bodies ["test"
-                (.getBytes "test")
+                (-> "test" .getBytes)
+                ;; (-> "test" .getBytes io/input-stream)
+
                 ;; file
                 ;; path
                 ;; bb
@@ -194,12 +200,54 @@
                 ;; something else
                 ]]
 
-    (doseq [body bodies]
-      (testing "sync"
-        (s3/with-client [s3 CONFIG]
-          (let [result (s3/putObject s3 "bucket1" "foo/file1" body)]
-            (is (= 1
-                   result))))))
+    (s3/with-client [s3 CONFIG]
+
+      (doseq [[i body] (enumerate bodies)]
+        (testing (format "put object sync %s %s" i (type body))
+          (let [key (format "foo/bar/file_%s.bin" i)
+                result (s3/putObject s3 "bucket1" key body)]
+            (is (map? result)))))
+
+      #_
+      (let [result (s3/listObjects s3 "bucket1")]
+        (is (= 1 result))
+        )
+
+
+
+      #_
+      (let [result (s3/headObject s3 "bucket1" "foo/bar/file_0.bin")]
+        (is (= 1 result))
+        )
+
+      #_
+      (let [result (s3/getObjectAsBytes s3 "bucket1" "foo/bar/file_0.bin")]
+        (is (= 1 result))
+        )
+
+      #_
+      (let [result (s3/getObjectAsStream s3 "bucket1" "foo/bar/file_0.bin")]
+        (is (= 1 result))
+        )
+
+
+      (let [result (s3/getObjectAsFile s3 "bucket1" "foo/bar/file_0.bin" "foo.txt")]
+        (is (= 1 result))
+        )
+
+      #_
+      (let [result (s3/deleteObject s3 "bucket1" "foo/bar/file_0.bin")]
+        (is (= 1 result))
+        )
+
+
+
+
+      )
+
+
+
+
 
     )
 

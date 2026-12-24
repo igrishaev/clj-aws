@@ -4,6 +4,7 @@
    [clj-aws.impl.util :as util]
    [clj-aws.impl.proto :as proto])
   (:import
+   (java.io File)
    (software.amazon.awssdk.services.s3 S3Client
                                        S3AsyncClient)))
 

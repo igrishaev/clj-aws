@@ -44,6 +44,7 @@
                                              HeadObjectRequest
                                              PutObjectRequest
                                              Owner
+                                             DeleteObjectResponse
                                              Bucket
                                              S3Object
                                              GetObjectResponse
@@ -262,13 +263,16 @@
     (AsyncRequestBody/fromByteBuffer src)
 
     (instance? InputStream src)
-    (AsyncRequestBody/fromInputStream src contentLength)
+    (if contentLength
+      (AsyncRequestBody/fromInputStream src contentLength)
+      (error! "for an input stream, please provide contentLength"))
 
     :else
     (error! "wrong async body parameter: %s" (type src))))
 
 (defn ->RequestBody
   ^RequestBody [src contentLength charset]
+
   (cond
     (string? src)
     (if charset
@@ -288,7 +292,9 @@
     (RequestBody/fromByteBuffer src)
 
     (instance? InputStream src)
-    (RequestBody/fromInputStream src contentLength)
+    (if contentLength
+      (RequestBody/fromInputStream src contentLength)
+      (error! "for an input stream, please provide contentLength"))
 
     :else
     (error! "wrong body parameter: %s" (type src))))
@@ -428,6 +434,13 @@
       nextMarker
       prefix
       clj/contents))
+
+  DeleteObjectResponse
+  (->clj [this]
+    (util/->map this
+      deleteMarker
+      versionId
+      requestChargedAsString))
 
   PutObjectResponse
   (->clj [this]
