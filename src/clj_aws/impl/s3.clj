@@ -17,6 +17,8 @@
    (java.util List Map)
    (java.util.function Function)
    (java.util.concurrent CompletableFuture)
+   (java.nio.file Files
+                  LinkOption)
    (java.io File
             InputStream)
    (java.nio ByteBuffer)
@@ -248,6 +250,10 @@
     (instance? Path) (.toFile ^Path src)
     :else (error! "wrong file: %s" (type src))))
 
+(let [-link-opts (into-array LinkOption [LinkOption/NOFOLLOW_LINKS])]
+  (defn path-exists? [^Path path]
+    (Files/exists path -link-opts)))
+
 (defn ->Path ^Path [x]
   (cond
     (instance? Path x) x
@@ -282,12 +288,8 @@
     (instance? ByteBuffer src)
     (AsyncRequestBody/fromByteBuffer src)
 
-    (instance? InputStream src)
-    (AsyncRequestBody/fromInputStream src contentLength)
-    #_
-    (if contentLength
-      (AsyncRequestBody/fromInputStream src (long contentLength))
-      (error! "for an input stream, please provide contentLength"))
+    (instance? InputStream src) ;; might be nil
+    (AsyncRequestBody/fromInputStream src (some-> contentLength long))
 
     :else
     (error! "wrong async body parameter: %s" (type src))))

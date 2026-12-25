@@ -1,7 +1,7 @@
 (ns clj-aws.s3
   (:require
    [clj-aws.impl.s3 :as s3]
-   [clj-aws.impl.util :as util]
+   [clj-aws.impl.util :as util :refer [error!]]
    [clj-aws.impl.proto :as proto])
   (:import
    (java.io File)
@@ -9,8 +9,6 @@
                                        S3AsyncClient)))
 
 (set! *warn-on-reflection* true)
-
-;; TODO defaults multipartEnabled true
 
 (defn client
 
@@ -46,7 +44,11 @@
             multipartEnabled
             thresholdInBytes
             minimumPartSizeInBytes
-            apiCallBufferSizeInBytes]}]
+            apiCallBufferSizeInBytes]
+
+     ;; defaults
+     :or {retryStrategy :adaptive
+          multipartEnabled true}}]
 
    (let [creds
          (cond
@@ -161,6 +163,9 @@
 
         path
         (s3/->Path file)]
+
+    (when (s3/path-exists? path)
+      (error! "the path must not exist on disk: %s" file))
 
     (s3/call-client s3 getObject request path)))
 

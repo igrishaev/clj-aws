@@ -1,6 +1,7 @@
 (ns clj-aws.s3-test
   (:import
-   (java.io File)
+   (java.io File
+            InputStream)
    (java.nio ByteBuffer)
    (java.util.concurrent ExecutionException)
    (software.amazon.awssdk.services.s3 S3Client
@@ -390,28 +391,29 @@
             (is (instance? NoSuchKeyException (ex-cause e)))))))))
 
 
+(defn gen-bodies []
+  ["hello"
+   (-> "hello" .getBytes)
+   (-> "hello" .getBytes io/input-stream)
+   (-> "hello" .getBytes ByteBuffer/wrap)
+   (doto (File/createTempFile "foo" ".bar")
+     (.deleteOnExit)
+     (spit "hello"))
+   (doto (File/createTempFile "lol" ".bar")
+     (.deleteOnExit)
+     (spit "hello")
+     (.toPath))])
+
+
 (deftest test-put-body-types
 
   (let [bucket "bucket1"
         data "hello"
-        len (count data)
+        len (count data)]
 
-        bodies ["hello"
-                (-> "hello" .getBytes)
-                (-> "hello" .getBytes io/input-stream)
-                (-> "hello" .getBytes ByteBuffer/wrap)
-                (doto (File/createTempFile "foo" ".bar")
-                  (.deleteOnExit)
-                  (spit "hello"))
-                (doto (File/createTempFile "lol" ".bar")
-                  (.deleteOnExit)
-                  (spit "hello")
-                  (.toPath))]]
-
-    #_
     (testing "sync"
       (s3/with-client [s3 CONFIG]
-        (doseq [body bodies]
+        (doseq [body (gen-bodies)]
           (testing (format "type: %s" (type body))
             (let [key (format "test/%s/file.bin" (gensym "file"))]
               (is (map? (s3/putObject s3 bucket key body {:contentLength len})))
@@ -419,14 +421,152 @@
 
     (testing "async"
       (s3/with-client [s3 (assoc aCONFIG :multipartEnabled true)]
-        (doseq [body bodies]
+        (doseq [body (gen-bodies)]
           (testing (format "type: %s" (type body))
             (let [key (format "test/%s/file.bin" (gensym "file"))]
-              (is (map? @(s3/putObject s3 bucket key body #_{:contentLength len})))
-              #_
-              (is (map? @(s3/headObject s3 bucket key))))))))
+              (is (map? @(s3/putObject s3 bucket key body)))
+              (is (map? @(s3/headObject s3 bucket key))))))))))
 
-    )
+(deftest test-put-input-stream-cases
+
+  (let [bucket "bucket1"]
+
+    (testing "sync"
+      (s3/with-client [s3 CONFIG]
+        (testing "no content-length -> error"
+          (let [body (-> "hello" .getBytes io/input-stream)
+                key (format "test/%s/file.bin" (gensym "file"))]
+            (try
+              (s3/putObject s3 bucket key body)
+              (is false)
+              (catch Exception e
+                (is (-> e
+                        (ex-message)
+                        (str/includes? "please provide contentLength")))))))
+
+        (testing "content-length is less"
+          (let [body (-> "hello" .getBytes io/input-stream)
+                key (format "test/%s/file.bin" (gensym "file"))]
+
+            (s3/putObject s3 bucket key body {:contentLength (short 2)})
+
+            (is (= {:contentLength 2
+                    :content [104 101]}
+                   (-> (s3/getObjectAsBytes s3 bucket key)
+                       (select-keys [:content :contentLength])
+                       (update :content vec))))))
+
+        (testing "content-length is greater"
+          (let [body (-> "hello" .getBytes io/input-stream)
+                key (format "test/%s/file.bin" (gensym "file"))]
+
+            (try
+              (s3/putObject s3 bucket key body {:contentLength (short 100)})
+              (is false)
+              (catch IllegalStateException e
+                (is (-> e
+                        (ex-message)
+                        (str/includes? "The request content has fewer bytes")))))))))
+
+    (testing "async"
+
+      (testing "multipart off -> content-length required"
+        (s3/with-client [s3 (assoc aCONFIG :multipartEnabled false)]
+
+          (testing "no content-length -> error"
+            (let [body (-> "hello" .getBytes io/input-stream)
+                  key (format "test/%s/file.bin" (gensym "file"))]
+
+              (try
+                @(s3/putObject s3 bucket key body)
+                (is false)
+                (catch ExecutionException e
+                  (is (-> e
+                          (ex-cause)
+                          (ex-message)
+                          (str/includes? "Content-Length header must be specified")))))))
+
+          (s3/with-client [s3 aCONFIG]
+            (testing "content-length is less"
+              (let [body (-> "hello" .getBytes io/input-stream)
+                    key (format "test/%s/file.bin" (gensym "file"))]
+                @(s3/putObject s3 bucket key body {:contentLength (short 2)})
+                (is (= {:contentLength 2
+                        :content [104 101]}
+                       (-> @(s3/getObjectAsBytes s3 bucket key)
+                           (select-keys [:content :contentLength])
+                           (update :content vec))))))
+
+            (testing "content-length is greater"
+              (let [body (-> "hello" .getBytes io/input-stream)
+                    key (format "test/%s/file.bin" (gensym "file"))]
+
+                (try
+                  @(s3/putObject s3 bucket key body {:contentLength (short 100)})
+                  (is false)
+                  (catch ExecutionException e
+                    (is (-> e
+                            (ex-cause)
+                            (ex-message)
+                            (str/includes? "The request content has fewer bytes")))))))))))))
+
+(deftest test-get-object-cases
+
+  (let [bucket "bucket1"]
+    (testing "sync"
+      (s3/with-client [s3 CONFIG]
+        (let [body "hello"
+              key (format "test/%s/file.bin" (gensym "file"))]
+          (s3/putObject s3 bucket key body)
+
+          #_
+          (testing "as bytes"
+            (let [response (s3/getObjectAsBytes s3 bucket key)]
+              (is (= {:checksumTypeAsString nil
+                      :content [104 101 108 108 111]
+                      :contentDisposition nil
+                      :contentEncoding nil
+                      :contentLanguage nil
+                      :contentLength 5
+                      :contentRange nil
+                      :contentType "text/plain;charset=UTF-8"
+                      :deleteMarker nil
+                      :eTag "\"5d41402abc4b2a76b9719d911017c592\""
+                      :expiration nil
+                      :expiresString nil
+                      :lastModified any/Instant
+                      :versionId nil}
+                     (-> response
+                         (update :content vec))))))
+
+          #_
+          (testing "as stream"
+            (let [response (s3/getObjectAsStream s3 bucket key)]
+              (is (instance? InputStream (:content response)))
+              (is (= 5 (-> response :contentLength)))
+              (is (= "hello" (-> response :content slurp)))))
+
+          (testing "as file"
+            (let [file ;; "aaa.bin"
+                  ;; java.nio.file.Files
+
+                  ;; todo check if exists
+                  (doto (File/createTempFile "xxx" ".bar")
+                    (.deleteOnExit))
+                  response (s3/getObjectAsFile s3 bucket key file)]
+              (is (= 1 response))
+))
+
+
+
+          )
+
+
+        )
+      )
+
+       )
+
 
 
   )
@@ -436,7 +576,7 @@
 ;; get object stream
 ;; get object file
 ;; get object temp file
-;; put object string bytes bb input-stream (len nil) path
+
 ;; list buckets paginator
 ;; list objects v2 paginator
 ;; presign url
