@@ -1,4 +1,4 @@
-(ns clj-aws.impl.s3.fut
+(ns clj-aws.impl.fut
   (:refer-clojure :exclude [catch])
   (:import
    (java.util.function Function)

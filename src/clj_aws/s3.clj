@@ -1,7 +1,7 @@
 (ns clj-aws.s3
   (:require
    [clj-aws.impl.s3 :as s3]
-   [clj-aws.impl.s3.fut :as fut]
+   [clj-aws.impl.fut :as fut]
    [clj-aws.impl.util :as util :refer [error!]]
    [clj-aws.impl.proto :as proto])
   (:import
@@ -275,3 +275,4 @@
 ;; file transfer
 ;; split on subprojects
 ;; test gzip stream/file
+;; build ->map: try lists
