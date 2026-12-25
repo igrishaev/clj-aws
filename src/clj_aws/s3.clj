@@ -1,6 +1,7 @@
 (ns clj-aws.s3
   (:require
    [clj-aws.impl.s3 :as s3]
+   [clj-aws.impl.s3.fut :as fut]
    [clj-aws.impl.util :as util :refer [error!]]
    [clj-aws.impl.proto :as proto])
   (:import
@@ -161,23 +162,18 @@
             (s3/with-key key)
             (s3/->GetObjectRequest))
 
-        ;;transformer
-        #_
-        (s3/->ResponseTransformer (s3/->File file))
+        file
+        (s3/->File file)
 
-        #_#_
-        path
-        (s3/->Path file)]
+        finalize
+        (fn [data]
+          (assoc data :content file))]
 
     (if (proto/async? s3)
-
-      (let [
-            transformer
-            (s3/->AsyncResponseTransformer (s3/->Path file))
-            ]
-        (s3/call-client-async s3 getObject request
-                              #_(s3/->Path file)
-                              transformer))
+      (let [transformer (s3/->AsyncResponseTransformer file)]
+        (-> s3
+            (s3/call-client-async getObject request transformer)
+            (fut/then-fn finalize)))
 
       (with-open [out ;; TODO
                   #_
@@ -187,23 +183,9 @@
 
                   (clojure.java.io/output-stream file)]
         (let [transformer (s3/->ResponseTransformer out)]
-          (s3/call-client-sync s3 getObject request transformer)
-          )
-        )
-
-
-      )
-
-
-
-    #_
-    (when (s3/path-exists? path)
-      (error! "the path must not exist on disk: %s" file))
-
-    #_
-    (s3/call-client s3 getObject request transformer
-
-                    #_path)))
+          (-> s3
+              (s3/call-client-sync getObject request transformer)
+              (finalize)))))))
 
 (defn getObjectAsTempFile
   [s3 bucket key & [{:as opt

@@ -514,7 +514,6 @@
 
   (let [bucket "bucket1"]
 
-    #_
     (testing "sync"
       (s3/with-client [s3 CONFIG]
         (let [body "hello"
@@ -565,6 +564,8 @@
         )
       )
 
+
+    #_
     (testing "async"
       (s3/with-client [s3 (assoc aCONFIG :multipartEnabled false)]
 

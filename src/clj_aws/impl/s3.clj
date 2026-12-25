@@ -1,5 +1,6 @@
 (ns clj-aws.impl.s3
   (:require
+   [clojure.string :as str]
    [clj-aws.impl.proto :as proto]
    [clj-aws.impl.util :as util :refer [error!]])
   (:import
@@ -20,8 +21,6 @@
    (java.util List Map)
    (java.util.function Function)
    (java.util.concurrent CompletableFuture)
-   (java.nio.file Files
-                  LinkOption)
    (java.io File
             InputStream
             OutputStream)
@@ -254,10 +253,6 @@
     (instance? Path) (.toFile ^Path src)
     :else (error! "wrong file: %s" (type src))))
 
-(let [-link-opts (into-array LinkOption [LinkOption/NOFOLLOW_LINKS])]
-  (defn path-exists? [^Path path]
-    (Files/exists path -link-opts)))
-
 (defn ->Path ^Path [x]
   (cond
     (instance? Path x) x
@@ -327,25 +322,31 @@
     :else
     (error! "wrong body parameter: %s" (type src))))
 
-(defn ->FailureBehavior ;; TODO
+(defn ->enum ^String [x]
+  (some-> x
+          (name)
+          (str/upper-case)
+          (str/replace \- \_)))
+
+(defn ->FailureBehavior
   ^FileTransformerConfiguration$FailureBehavior [x]
-  (case x
-    (nil "DELETE")
-    FileTransformerConfiguration$FailureBehavior/DELETE
-    ("LEAVE")
-    FileTransformerConfiguration$FailureBehavior/LEAVE))
+  (case (->enum x)
+    (nil "LEAVE")
+    FileTransformerConfiguration$FailureBehavior/LEAVE
+    ("DELETE")
+    FileTransformerConfiguration$FailureBehavior/DELETE))
 
-(defn ->FileWriteOption ;; TODO
+(defn ->FileWriteOption
   ^FileTransformerConfiguration$FileWriteOption [x]
-  (case x
-
+  (case (->enum x)
     (nil "CREATE_OR_REPLACE_EXISTING")
     FileTransformerConfiguration$FileWriteOption/CREATE_OR_REPLACE_EXISTING
-
-    ;; TODO
-    )
-
-  )
+    ("CREATE_NEW")
+    FileTransformerConfiguration$FileWriteOption/CREATE_NEW
+    ("CREATE_OR_APPEND_TO_EXISTING")
+    FileTransformerConfiguration$FileWriteOption/CREATE_OR_APPEND_TO_EXISTING
+    ("WRITE_TO_POSITION")
+    FileTransformerConfiguration$FileWriteOption/WRITE_TO_POSITION))
 
 (defn ->FileTransformerConfiguration
   ^FileTransformerConfiguration
@@ -369,14 +370,7 @@
     (.position (long position))
 
     :finally
-    (.build))
-
-  #_
-  (util/build FileTransformerConfiguration opt
-              [fileWriteOption
-               failureBehavior
-               executorService
-               position]))
+    (.build)))
 
 (defn ->AsyncResponseTransformer
   ^AsyncResponseTransformer [x]
@@ -389,13 +383,12 @@
 
     (cond
       (instance? File x)
-      (AsyncResponseTransformer/toFile ^File x)
+      (let [config (->FileTransformerConfiguration nil)]
+        (AsyncResponseTransformer/toFile ^File x config))
 
       (instance? Path x)
-      (AsyncResponseTransformer/toFile ^Path x
-                                       (->FileTransformerConfiguration nil)
-
-                                       ) ;; TODO
+      (let [config (->FileTransformerConfiguration nil)]
+        (AsyncResponseTransformer/toFile ^Path x config))
 
       :else
       (error! "wrong AsyncResponseTransformer value: %s" x))))
