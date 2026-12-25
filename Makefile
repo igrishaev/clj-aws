@@ -9,4 +9,4 @@ docker-up: docker-down docker-rm
 	docker compose up
 
 repl:
-	lein with-profile +test repl
+	AWS_REGION=us-west-1 lein with-profile +test repl

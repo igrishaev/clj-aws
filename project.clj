@@ -17,6 +17,10 @@
    [com.owainlewis/java-http-clj "0.3.1-SNAPSHOT"]
    [com.github.igrishaev/virtuoso "0.1.2"]
 
+   [com.cognitect.aws/api       "0.8.847"]
+   [com.cognitect.aws/endpoints "871.2.61.1"]
+   [com.cognitect.aws/s3        "871.2.61.1"]
+
 
    ]
 
