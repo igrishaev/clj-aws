@@ -4,6 +4,9 @@
    [clj-aws.impl.util :as util :refer [error!]])
   (:import
    (java.net URI)
+   (software.amazon.awssdk.core FileTransformerConfiguration
+                                FileTransformerConfiguration$FileWriteOption
+                                FileTransformerConfiguration$FailureBehavior)
    (software.amazon.awssdk.services.s3.multipart MultipartConfiguration)
    (software.amazon.awssdk.core.client.config ClientOverrideConfiguration)
    (software.amazon.awssdk.retries StandardRetryStrategy
@@ -20,7 +23,8 @@
    (java.nio.file Files
                   LinkOption)
    (java.io File
-            InputStream)
+            InputStream
+            OutputStream)
    (java.nio ByteBuffer)
    (java.nio.file Path)
    (software.amazon.awssdk.auth.credentials AwsCredentials
@@ -323,6 +327,57 @@
     :else
     (error! "wrong body parameter: %s" (type src))))
 
+(defn ->FailureBehavior ;; TODO
+  ^FileTransformerConfiguration$FailureBehavior [x]
+  (case x
+    (nil "DELETE")
+    FileTransformerConfiguration$FailureBehavior/DELETE
+    ("LEAVE")
+    FileTransformerConfiguration$FailureBehavior/LEAVE))
+
+(defn ->FileWriteOption ;; TODO
+  ^FileTransformerConfiguration$FileWriteOption [x]
+  (case x
+
+    (nil "CREATE_OR_REPLACE_EXISTING")
+    FileTransformerConfiguration$FileWriteOption/CREATE_OR_REPLACE_EXISTING
+
+    ;; TODO
+    )
+
+  )
+
+(defn ->FileTransformerConfiguration
+  ^FileTransformerConfiguration
+  [{:keys [fileWriteOption
+           failureBehavior
+           executorService
+           position]}]
+
+  (cond-> (FileTransformerConfiguration/builder)
+
+    :always
+    (.fileWriteOption (->FileWriteOption fileWriteOption))
+
+    :always
+    (.failureBehavior (->FailureBehavior failureBehavior))
+
+    executorService
+    (.executorService executorService)
+
+    position
+    (.position (long position))
+
+    :finally
+    (.build))
+
+  #_
+  (util/build FileTransformerConfiguration opt
+              [fileWriteOption
+               failureBehavior
+               executorService
+               position]))
+
 (defn ->AsyncResponseTransformer
   ^AsyncResponseTransformer [x]
   (case x
@@ -335,6 +390,12 @@
     (cond
       (instance? File x)
       (AsyncResponseTransformer/toFile ^File x)
+
+      (instance? Path x)
+      (AsyncResponseTransformer/toFile ^Path x
+                                       (->FileTransformerConfiguration nil)
+
+                                       ) ;; TODO
 
       :else
       (error! "wrong AsyncResponseTransformer value: %s" x))))
@@ -353,6 +414,13 @@
     (cond
       (instance? File x)
       (ResponseTransformer/toFile ^File x)
+
+      (instance? Path x)
+      (ResponseTransformer/toFile ^Path x)
+
+      (instance? OutputStream x)
+      (ResponseTransformer/toOutputStream x)
+
       :else
       (error! "wrong ResponseTransformer value: %s" x))))
 

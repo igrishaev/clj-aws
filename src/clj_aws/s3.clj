@@ -161,13 +161,49 @@
             (s3/with-key key)
             (s3/->GetObjectRequest))
 
+        ;;transformer
+        #_
+        (s3/->ResponseTransformer (s3/->File file))
+
+        #_#_
         path
         (s3/->Path file)]
 
+    (if (proto/async? s3)
+
+      (let [
+            transformer
+            (s3/->AsyncResponseTransformer (s3/->Path file))
+            ]
+        (s3/call-client-async s3 getObject request
+                              #_(s3/->Path file)
+                              transformer))
+
+      (with-open [out ;; TODO
+                  #_
+                  (Files/newOutputStream (s3/->Path file)
+                                         (into-array java.nio.file.StandardOpenOption
+                                                     [java.nio.file.StandardOpenOption/CREATE]))
+
+                  (clojure.java.io/output-stream file)]
+        (let [transformer (s3/->ResponseTransformer out)]
+          (s3/call-client-sync s3 getObject request transformer)
+          )
+        )
+
+
+      )
+
+
+
+    #_
     (when (s3/path-exists? path)
       (error! "the path must not exist on disk: %s" file))
 
-    (s3/call-client s3 getObject request path)))
+    #_
+    (s3/call-client s3 getObject request transformer
+
+                    #_path)))
 
 (defn getObjectAsTempFile
   [s3 bucket key & [{:as opt
@@ -259,3 +295,5 @@
 ;; test input stream nil len
 ;; file transfer
 ;; split on subprojects
+;; test gzip stream/file
+;; ->Coerce protocol

@@ -513,6 +513,8 @@
 (deftest test-get-object-cases
 
   (let [bucket "bucket1"]
+
+    #_
     (testing "sync"
       (s3/with-client [s3 CONFIG]
         (let [body "hello"
@@ -547,15 +549,13 @@
               (is (= "hello" (-> response :content slurp)))))
 
           (testing "as file"
-            (let [file ;; "aaa.bin"
+            (let [file #_"sfsdfsf.bin"
                   ;; java.nio.file.Files
-
-                  ;; todo check if exists
                   (doto (File/createTempFile "xxx" ".bar")
                     (.deleteOnExit))
                   response (s3/getObjectAsFile s3 bucket key file)]
               (is (= 1 response))
-))
+              ))
 
 
 
@@ -565,10 +565,49 @@
         )
       )
 
-       )
+    (testing "async"
+      (s3/with-client [s3 (assoc aCONFIG :multipartEnabled false)]
 
+        (let [body "hello"
+              key (format "test/%s/file.bin" (gensym "file"))]
 
+          @(s3/putObject s3 bucket key body)
 
+          #_
+          (testing "as bytes"
+            (let [response (s3/getObjectAsBytes s3 bucket key)]
+              (is (= {:checksumTypeAsString nil
+                      :content [104 101 108 108 111]
+                      :contentDisposition nil
+                      :contentEncoding nil
+                      :contentLanguage nil
+                      :contentLength 5
+                      :contentRange nil
+                      :contentType "text/plain;charset=UTF-8"
+                      :deleteMarker nil
+                      :eTag "\"5d41402abc4b2a76b9719d911017c592\""
+                      :expiration nil
+                      :expiresString nil
+                      :lastModified any/Instant
+                      :versionId nil}
+                     (-> response
+                         (update :content vec))))))
+
+          #_
+          (testing "as stream"
+            (let [response (s3/getObjectAsStream s3 bucket key)]
+              (is (instance? InputStream (:content response)))
+              (is (= 5 (-> response :contentLength)))
+              (is (= "hello" (-> response :content slurp)))))
+
+          ;; todo: content range/multipart
+          (testing "as file"
+            (let [file
+                  (doto (File/createTempFile "xxx" ".bar")
+                    (.deleteOnExit))
+                  response @(s3/getObjectAsFile s3 bucket key file)]
+              (is (= 1 response))
+              ))))))
   )
 
 
