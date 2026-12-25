@@ -269,13 +269,9 @@
     (s3/call-client s3 createBucket request)))
 
 
+;; get as file decide output stream
 ;; presign URL
 ;; set http client
-;; future module
-;; file transfer
-;; better testing
-;; test input stream nil len
 ;; file transfer
 ;; split on subprojects
 ;; test gzip stream/file
-;; ->Coerce protocol
