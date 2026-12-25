@@ -30,9 +30,10 @@
                   nm (some-> field name symbol)]
               [`(some? ~nm)
                `(~(symbol (str "." nm))
-                 ~(cond
-                    (= ns "int") `(int ~nm)
-                    :else nm))])))
+                 ~(case ns
+                    "int" `(int ~nm)
+                    "long" `(long ~nm)
+                    nm))])))
        :finally .build)))
 
 (defmacro ->map [this & methods]

@@ -10,6 +10,8 @@
 
 (set! *warn-on-reflection* true)
 
+;; TODO defaults multipartEnabled true
+
 (defn client
 
   ([accessKey secretKey]
@@ -250,3 +252,5 @@
 ;; file transfer
 ;; better testing
 ;; test input stream nil len
+;; file transfer
+;; split on subprojects

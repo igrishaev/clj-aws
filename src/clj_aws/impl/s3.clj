@@ -283,8 +283,10 @@
     (AsyncRequestBody/fromByteBuffer src)
 
     (instance? InputStream src)
+    (AsyncRequestBody/fromInputStream src contentLength)
+    #_
     (if contentLength
-      (AsyncRequestBody/fromInputStream src contentLength)
+      (AsyncRequestBody/fromInputStream src (long contentLength))
       (error! "for an input stream, please provide contentLength"))
 
     :else
@@ -313,7 +315,7 @@
 
     (instance? InputStream src)
     (if contentLength
-      (RequestBody/fromInputStream src contentLength)
+      (RequestBody/fromInputStream src (long contentLength))
       (error! "for an input stream, please provide contentLength"))
 
     :else
@@ -357,7 +359,7 @@
   (util/build PutObjectRequest opt
               [bucket
                key
-               contentLength]))
+               long/contentLength]))
 
 (defn ->GetObjectRequest
   ^GetObjectRequest [opt]

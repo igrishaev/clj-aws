@@ -1,8 +1,12 @@
 (ns clj-aws.s3-test
   (:import
+   (java.io File)
+   (java.nio ByteBuffer)
+   (java.util.concurrent ExecutionException)
    (software.amazon.awssdk.services.s3 S3Client
                                        S3AsyncClient)
-   (software.amazon.awssdk.services.s3.model NoSuchBucketException))
+   (software.amazon.awssdk.services.s3.model NoSuchKeyException
+                                             NoSuchBucketException))
   (:require
    [clojure.java.io :as io]
    [clj-aws.s3 :as s3]
@@ -322,8 +326,109 @@
 
 (deftest put-head-delete-object
 
-  (testing "sync"
+  (let [bucket "bucket1"
+        body "abcde"
+        key (format "test/%s/file.bin" (gensym "file"))]
+
+    (testing "sync"
+      (s3/with-client [s3 CONFIG]
+
+        (let [response (s3/putObject s3 bucket key body)]
+          (is (= {:bucketKeyEnabled nil
+                  :checksumTypeAsString nil
+                  :eTag "\"ab56b4d92b40713acc5af89985d4b786\""
+                  :expiration nil
+                  :serverSideEncryptionAsString nil
+                  :size 5
+                  :versionId nil}
+                 response)))
+
+        (let [response (s3/headObject s3 bucket key)]
+          (is (= {:cacheControl nil
+                  :checksumTypeAsString nil
+                  :contentDisposition nil
+                  :contentLanguage nil
+                  :contentLength 5
+                  :contentRange nil
+                  :contentType "text/plain;charset=UTF-8"
+                  :deleteMarker nil
+                  :eTag "\"ab56b4d92b40713acc5af89985d4b786\""
+                  :expiration nil
+                  :expiresString nil
+                  :lastModified any/Instant
+                  :versionId nil}
+                 response)))
+
+        (let [response (s3/deleteObject s3 bucket key)]
+          (is (= {:deleteMarker false
+                  :requestChargedAsString nil
+                  :versionId nil}
+                 response)))
+
+        (try
+          (s3/headObject s3 bucket key)
+          (is false)
+          (catch NoSuchKeyException e
+            (is true)))))
+
+    (testing "async"
+      (s3/with-client [s3 aCONFIG]
+
+        (let [response (s3/putObject s3 bucket key body)]
+          (is (map? @response)))
+
+        (let [response (s3/headObject s3 bucket key)]
+          (is (map? @response)))
+
+        (let [response (s3/deleteObject s3 bucket key)]
+          (is (map? @response)))
+
+        (try
+          @(s3/headObject s3 bucket key)
+          (is false)
+          (catch ExecutionException e
+            (is (instance? NoSuchKeyException (ex-cause e)))))))))
+
+
+(deftest test-put-body-types
+
+  (let [bucket "bucket1"
+        data "hello"
+        len (count data)
+
+        bodies ["hello"
+                (-> "hello" .getBytes)
+                (-> "hello" .getBytes io/input-stream)
+                (-> "hello" .getBytes ByteBuffer/wrap)
+                (doto (File/createTempFile "foo" ".bar")
+                  (.deleteOnExit)
+                  (spit "hello"))
+                (doto (File/createTempFile "lol" ".bar")
+                  (.deleteOnExit)
+                  (spit "hello")
+                  (.toPath))]]
+
+    #_
+    (testing "sync"
+      (s3/with-client [s3 CONFIG]
+        (doseq [body bodies]
+          (testing (format "type: %s" (type body))
+            (let [key (format "test/%s/file.bin" (gensym "file"))]
+              (is (map? (s3/putObject s3 bucket key body {:contentLength len})))
+              (is (map? (s3/headObject s3 bucket key))))))))
+
+    (testing "async"
+      (s3/with-client [s3 (assoc aCONFIG :multipartEnabled true)]
+        (doseq [body bodies]
+          (testing (format "type: %s" (type body))
+            (let [key (format "test/%s/file.bin" (gensym "file"))]
+              (is (map? @(s3/putObject s3 bucket key body #_{:contentLength len})))
+              #_
+              (is (map? @(s3/headObject s3 bucket key))))))))
+
     )
+
+
   )
 
 
@@ -332,24 +437,14 @@
 ;; get object file
 ;; get object temp file
 ;; put object string bytes bb input-stream (len nil) path
-;; put/head/delete object
 ;; list buckets paginator
 ;; list objects v2 paginator
 ;; presign url
 
 
 
+
 #_
-(deftest test-head-object
-  (testing "sync"
-    (let [content (.getBytes "hello")]
-      (s3/with-client [s3 CONFIG]
-        (let [result (s3/headObject s3 "bucket1" "foo/file1")]
-          (is (= 1 result))
-          ))))
-  )
-
-
 (deftest test-object-pipeline-sync
 
   (let [bodies ["test"
@@ -417,7 +512,7 @@
     )
 
 
-)
+  )
 
 
 (deftest test-object-pipeline-async
