@@ -12,7 +12,13 @@
 
   :dependencies
   [[org.clojure/clojure "1.12.2"]
-   [software.amazon.awssdk/s3 "2.61.0"]]
+   [software.amazon.awssdk/s3 "2.61.0"]
+
+   [com.owainlewis/java-http-clj "0.3.1-SNAPSHOT"]
+   [com.github.igrishaev/virtuoso "0.1.2"]
+
+
+   ]
 
   :profiles
   {:uberjar
