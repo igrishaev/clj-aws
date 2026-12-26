@@ -615,6 +615,86 @@
               (is (str/ends-with? (.getName file) ".xyz")))))))))
 
 
+(deftest test-list-bucket-callback
+
+  #_
+  (testing "sync"
+
+    (s3/with-client [s3 CONFIG]
+
+      (testing "ok"
+        (let [capture! (atom [])
+              response (s3/listBucketsCallback s3
+                                               (fn [response]
+                                                 (swap! capture! conj response))
+                                               {:maxBuckets 2})
+              responses @capture!]
+
+          (is (nil? response))
+          (is (= 3 (count responses)))
+          (is (= "bucket1"
+                 (-> responses first :buckets first :name)))))
+
+      (testing "error"
+        (let [capture! (atom [])              ]
+
+          (try
+            (s3/listBucketsCallback s3
+                                    (fn [response]
+                                      (when (-> response :buckets first :name (= "bucket3"))
+                                        (/ 0 0))
+                                      (swap! capture! conj response))
+                                    {:maxBuckets 2})
+            (is false)
+            (catch ArithmeticException e
+              (is e)))
+
+          (let [responses @capture!]
+            (is (= 1 (count responses)))
+            (is (= "bucket1"
+                   (-> responses first :buckets first :name))))))))
+
+  (testing "async"
+
+    (s3/with-client [s3 aCONFIG]
+
+      (testing "ok"
+        (let [capture! (atom [])
+              response (s3/listBucketsCallback s3
+                                               (fn [response]
+                                                 (swap! capture! conj response))
+                                               {:maxBuckets 2})]
+
+          (is (nil? response))
+          (Thread/sleep 1000)
+
+          (let [responses @capture!]
+            (is (= 3 (count responses)))
+            (is (= "bucket1"
+                   (-> responses first :buckets first :name))))))
+
+      ;; TODO: test try/catch
+      ;; TODO: test deref future
+      (testing "error"
+        (let [capture! (atom [])]
+
+          (s3/listBucketsCallback s3
+                                  (fn [response]
+                                    (when (-> response :buckets first :name (= "bucket3"))
+                                      (/ 0 0))
+                                    (swap! capture! conj response))
+                                  {:maxBuckets 2})
+
+          (Thread/sleep 1000)
+
+          (let [responses @capture!]
+            (is (= 1 (count responses)))
+            (is (= "bucket1"
+                   (-> responses first :buckets first :name))))))))
+
+  )
+
+
 ;; list buckets paginator
 ;; list objects v2 paginator
 ;; presign url

@@ -6,6 +6,7 @@
    [clj-aws.impl.proto :as proto])
   (:import
    (java.io File)
+   (software.amazon.awssdk.services.s3.paginators ListBucketsPublisher)
    (software.amazon.awssdk.services.s3 S3Client
                                        S3AsyncClient)))
 
@@ -240,9 +241,21 @@
   (let [request (s3/->ListBucketsRequest opt)]
     (s3/call-client s3 listBuckets request)))
 
+#_
 (defn listBucketsPaginator [s3 & [opt]]
   (let [request (s3/->ListBucketsRequest opt)]
     (s3/call-client s3 listBucketsPaginator request)))
+
+;; TODO: collect results?
+(defn listBucketsCallback [s3 f & [opt]]
+  (let [request (s3/->ListBucketsRequest opt)]
+    (if (proto/async? s3)
+      (let [publisher (.listBucketsPaginator ^S3AsyncClient s3 request)]
+        (.subscribe ^ListBucketsPublisher publisher
+                    (fn [response]
+                      (f (proto/->clj response)))))
+      (let [response (s3/call-client-sync s3 listBucketsPaginator request)]
+        (run! f response)))))
 
 (defn headBucket [s3 bucket & [opt]]
   (let [request (-> opt
