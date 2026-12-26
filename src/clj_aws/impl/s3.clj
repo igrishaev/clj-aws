@@ -1,6 +1,7 @@
 (ns clj-aws.impl.s3
   (:require
    [clojure.string :as str]
+   [clj-aws.impl.fut :as fut]
    [clj-aws.impl.proto :as proto]
    [clj-aws.impl.util :as util :refer [error!]])
   (:import
@@ -476,6 +477,16 @@
     (instance? Region x) x
     (string? x) (Region/of x)
     :else (error! "wrong region: %s" x)))
+
+(defn listBucketsCallback__async [^S3AsyncClient s3 ^ListBucketsRequest request f]
+  (let [publisher (.listBucketsPaginator s3 request)
+        collector (atom [])
+        future-ok (.subscribe ^ListBucketsPublisher publisher
+                              (fn [response]
+                                (let [result (f (proto/->clj response))]
+                                  (swap! collector conj result))))]
+    (-> future-ok
+        (fut/then [_] @collector))))
 
 (extend-protocol proto/IAsync
   S3Client (async? [_] false)

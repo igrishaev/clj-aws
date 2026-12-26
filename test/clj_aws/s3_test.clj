@@ -617,82 +617,80 @@
 
 (deftest test-list-bucket-callback
 
-  #_
   (testing "sync"
 
     (s3/with-client [s3 CONFIG]
 
       (testing "ok"
-        (let [capture! (atom [])
-              response (s3/listBucketsCallback s3
-                                               (fn [response]
-                                                 (swap! capture! conj response))
-                                               {:maxBuckets 2})
-              responses @capture!]
+        (let [capture! (atom 0)
+              result
+              (s3/listBucketsCallback s3
+                                      (fn [response]
+                                        (swap! capture! inc)
+                                        (-> response :buckets count))
+                                      {:maxBuckets 2})]
 
-          (is (nil? response))
-          (is (= 3 (count responses)))
-          (is (= "bucket1"
-                 (-> responses first :buckets first :name)))))
+          (is (= 0 @capture!))
+
+          (is (= 2 (first result)))
+          (is (= 1 @capture!))
+
+          (is (= 2 (second result)))
+          (is (= 2 @capture!))
+
+          (is (= 1 (last result)))
+          (is (= 3 @capture!))))
 
       (testing "error"
-        (let [capture! (atom [])              ]
+        (let [capture! (atom 0)
+              result
+              (s3/listBucketsCallback s3
+                                      (fn [response]
+                                        (when (-> response :buckets first :name (= "bucket3"))
+                                          (/ 0 0))
+                                        (swap! capture! inc)
+                                        (-> response :buckets count))
+                                      {:maxBuckets 2})]
+
+          (is (= 0 @capture!))
+
+          (is (= 2 (first result)))
+          (is (= 1 @capture!))
 
           (try
-            (s3/listBucketsCallback s3
-                                    (fn [response]
-                                      (when (-> response :buckets first :name (= "bucket3"))
-                                        (/ 0 0))
-                                      (swap! capture! conj response))
-                                    {:maxBuckets 2})
+            (second result)
             (is false)
             (catch ArithmeticException e
               (is e)))
 
-          (let [responses @capture!]
-            (is (= 1 (count responses)))
-            (is (= "bucket1"
-                   (-> responses first :buckets first :name))))))))
+          (is (= 1 @capture!))))))
 
   (testing "async"
 
     (s3/with-client [s3 aCONFIG]
 
       (testing "ok"
-        (let [capture! (atom [])
-              response (s3/listBucketsCallback s3
-                                               (fn [response]
-                                                 (swap! capture! conj response))
-                                               {:maxBuckets 2})]
+        (let [result
+              (s3/listBucketsCallback s3
+                                      (fn [response]
+                                        (-> response :buckets count))
+                                      {:maxBuckets 2})]
 
-          (is (nil? response))
-          (Thread/sleep 1000)
+          (is (= [2 2 1] @result))))
 
-          (let [responses @capture!]
-            (is (= 3 (count responses)))
-            (is (= "bucket1"
-                   (-> responses first :buckets first :name))))))
-
-      ;; TODO: test try/catch
-      ;; TODO: test deref future
       (testing "error"
-        (let [capture! (atom [])]
-
-          (s3/listBucketsCallback s3
-                                  (fn [response]
-                                    (when (-> response :buckets first :name (= "bucket3"))
-                                      (/ 0 0))
-                                    (swap! capture! conj response))
-                                  {:maxBuckets 2})
-
-          (Thread/sleep 1000)
-
-          (let [responses @capture!]
-            (is (= 1 (count responses)))
-            (is (= "bucket1"
-                   (-> responses first :buckets first :name))))))))
-
-  )
+        (let [result
+              (s3/listBucketsCallback s3
+                                      (fn [response]
+                                        (if (-> response :buckets first :name (= "bucket3"))
+                                          (/ 0 0)
+                                          (-> response :buckets count)))
+                                      {:maxBuckets 2})]
+          (try
+            @result
+            (is false)
+            (catch ExecutionException e
+              (is e))))))))
 
 
 ;; list buckets paginator
