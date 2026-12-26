@@ -249,7 +249,7 @@
 ;; TODO: collect results?
 (defn listBucketsCallback [s3 f & [opt]]
   (let [request (s3/->ListBucketsRequest opt)]
-    (if (proto/async? s3)
+    (if (proto/async? s3) ;; TODO: move to impl
       (let [publisher (.listBucketsPaginator ^S3AsyncClient s3 request)]
         (.subscribe ^ListBucketsPublisher publisher
                     (fn [response]
