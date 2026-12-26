@@ -298,7 +298,7 @@
                  (dissoc @result :contents))))))))
 
 
-(deftest test-list-objects-v2
+(deftest test-list-objects-v2-paginator
   (let [bucket "bucket4"]
     (testing "sync"
       (let []
@@ -335,6 +335,60 @@
           (is false)
           (catch RuntimeException e
             (is e)))))))
+
+
+(deftest test-list-objects-v2-map
+  (let [bucket "bucket4"]
+    (testing "sync"
+      (s3/with-client [s3 CONFIG]
+        (spam-objects s3 bucket 10)
+        (let [capture! (atom 0)
+              result (s3/listObjectsV2Map s3
+                                          bucket
+                                          (fn [response]
+                                            (swap! capture! inc)
+                                            (-> response :contents count))
+                                          {:maxKeys 2})]
+
+          (is (= 0 @capture!))
+
+          (is (= 2 (first result)))
+          (is (= 1 @capture!))
+
+          (is (= 2 (second result)))
+          (is (= 2 @capture!))
+
+          (is (= 2 (last result)))
+          (is (= 5 @capture!)))))
+
+
+
+    (testing "async"
+      (s3/with-client [s3 aCONFIG]
+
+        (testing "ok"
+          (let [result
+                (s3/listObjectsV2Map s3
+                                     bucket
+                                     (fn [response]
+                                       (-> response :contents count))
+                                     {:maxKeys 2})]
+
+            (is (= [2 2 2 2 2] @result))))
+
+        (testing "error"
+          (let [result
+                (s3/listBucketsMap s3
+                                   (fn [response]
+                                     (if (-> response :buckets first :name (= "bucket3"))
+                                       (/ 0 0)
+                                       (-> response :contents count)))
+                                   {:maxBuckets 2})]
+            (try
+              @result
+              (is false)
+              (catch ExecutionException e
+                (is e)))))))))
 
 
 (deftest put-head-delete-object
@@ -703,7 +757,6 @@
             (is false)
             (catch ExecutionException e
               (is e))))))))
-
 
 (deftest test-list-buckets-paginator
   (testing "sync"

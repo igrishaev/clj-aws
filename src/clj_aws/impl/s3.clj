@@ -47,7 +47,8 @@
                                        S3AsyncClientBuilder)
    (software.amazon.awssdk.services.s3.paginators ListBucketsIterable
                                                   ListBucketsPublisher
-                                                  ListObjectsV2Iterable)
+                                                  ListObjectsV2Iterable
+                                                  ListObjectsV2Publisher)
    (software.amazon.awssdk.services.s3.model GetObjectRequest
                                              PutObjectResponse
                                              HeadObjectRequest
@@ -478,6 +479,18 @@
     (instance? Region x) x
     (string? x) (Region/of x)
     :else (error! "wrong region: %s" x)))
+
+(defn listObjectsV2Map__async
+  [^S3AsyncClient s3 ^ListObjectsV2Request request fn-response]
+  (let [publisher (.listObjectsV2Paginator s3 request)
+        collector (atom [])
+        future-ok (.subscribe
+                   ^ListObjectsV2Publisher publisher
+                   (fn [response]
+                     (let [result (-> response proto/->clj fn-response)]
+                       (swap! collector conj result))))]
+    (-> future-ok
+        (fut/then [_] @collector))))
 
 (defn listBucketsMap__async
   [^S3AsyncClient s3 ^ListBucketsRequest request fn-response]

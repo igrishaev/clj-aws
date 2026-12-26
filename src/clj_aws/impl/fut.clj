@@ -13,10 +13,10 @@
 (extend-protocol IPromise
   CompletableFuture
   (then-fn [this f]
-    (.thenApply this
-                (reify Function
-                  (apply [_ x]
-                    (f x)))))
+    (.thenApplyAsync this
+                     (reify Function
+                       (apply [_ x]
+                         (f x)))))
   (catch-fn [this f]
     (.exceptionally this
                     (reify Function

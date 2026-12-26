@@ -223,7 +223,14 @@
                     (s3/->ListObjectsV2Request))]
     (s3/call-client s3 listObjectsV2 request)))
 
-;; TODO listObjectsV2Map
+(defn listObjectsV2Map [s3 bucket fn-response & [opt]]
+  (let [request (-> opt
+                    (s3/with-bucket bucket)
+                    (s3/->ListObjectsV2Request))]
+    (if (proto/async? s3)
+      (s3/listObjectsV2Map__async s3 request fn-response)
+      (let [response (s3/call-client-sync s3 listObjectsV2Paginator request)]
+        (map fn-response response)))))
 
 (defn listObjectsV2Paginator [s3 bucket & [opt]]
   (let [request (-> opt
@@ -275,12 +282,8 @@
                     (s3/->CreateBucketRequest))]
     (s3/call-client s3 createBucket request)))
 
-
-
-;; get as file decide output stream
 ;; presign URL
 ;; set http client
 ;; file transfer
 ;; split on subprojects
 ;; test gzip stream/file
-;; build ->map: try lists
