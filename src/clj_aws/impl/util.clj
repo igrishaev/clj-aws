@@ -44,3 +44,6 @@
               `(-> ~this ~(symbol (str "." (name method))) proto/->clj)
               :else
               `(-> ~this ~(symbol (str "." method)))))))
+
+(defmacro fn-once [[& args] & body]
+  `(^{:once true} fn [~@args] ~@body))

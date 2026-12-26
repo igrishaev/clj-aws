@@ -25,7 +25,9 @@
             InputStream
             OutputStream)
    (java.nio ByteBuffer)
-   (java.nio.file Path)
+   (java.nio.file Path
+                  Files
+                  StandardOpenOption)
    (software.amazon.awssdk.auth.credentials AwsCredentials
                                             AwsBasicCredentials
                                             AwsSessionCredentials
@@ -259,6 +261,10 @@
     (instance? File x) (.toPath ^File x)
     (string? x) (recur (new File ^String x))
     :else (error! "wrong path: %s" x)))
+
+(let [-opts (into-array StandardOpenOption [StandardOpenOption/CREATE])]
+  (defn ->OutputStream ^OutputStream [x]
+    (Files/newOutputStream (->Path x) -opts)))
 
 (defn ->Charset
   ^Charset [x]

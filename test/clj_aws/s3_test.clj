@@ -520,27 +520,21 @@
               key (format "test/%s/file.bin" (gensym "file"))]
           (s3/putObject s3 bucket key body)
 
-          #_
+          (testing "missing"
+            (try
+              (s3/getObjectAsBytes s3 bucket "aaa/bbb/ccc")
+              (is false)
+              (catch NoSuchKeyException e
+                (is true))))
+
           (testing "as bytes"
             (let [response (s3/getObjectAsBytes s3 bucket key)]
-              (is (= {:checksumTypeAsString nil
-                      :content [104 101 108 108 111]
-                      :contentDisposition nil
-                      :contentEncoding nil
-                      :contentLanguage nil
-                      :contentLength 5
-                      :contentRange nil
-                      :contentType "text/plain;charset=UTF-8"
-                      :deleteMarker nil
-                      :eTag "\"5d41402abc4b2a76b9719d911017c592\""
-                      :expiration nil
-                      :expiresString nil
-                      :lastModified any/Instant
-                      :versionId nil}
+              (is (= {:contentType "text/plain;charset=UTF-8"
+                      :content [104 101 108 108 111]}
                      (-> response
-                         (update :content vec))))))
+                         (update :content vec)
+                         (select-keys [:contentType :content]))))))
 
-          #_
           (testing "as stream"
             (let [response (s3/getObjectAsStream s3 bucket key)]
               (is (instance? InputStream (:content response)))
@@ -548,79 +542,82 @@
               (is (= "hello" (-> response :content slurp)))))
 
           (testing "as file"
-            (let [file #_"sfsdfsf.bin"
-                  ;; java.nio.file.Files
+            (let [file
                   (doto (File/createTempFile "xxx" ".bar")
                     (.deleteOnExit))
-                  response (s3/getObjectAsFile s3 bucket key file)]
-              (is (= 1 response))
-              ))
 
+                  file-str
+                  (str file)
 
+                  response (s3/getObjectAsFile s3 bucket key file-str)]
+              (is (map? response))
+              (is (instance? File (:content response)))
+              (is (= file (:content response)))
+              (is (= "hello" (slurp (:content response))))))
 
-          )
+          (testing "as temp file"
+            (let [response
+                  (s3/getObjectAsTempFile s3 bucket key {:deleteOnExit true
+                                                         :prefix "test_"
+                                                         :suffix ".xyz"})
+                  ^File file (:content response)]
+              (is (map? response))
+              (is (instance? File file))
+              (is (= "hello" (slurp file)))
+              (is (str/starts-with? (.getName file) "test_"))
+              (is (str/ends-with? (.getName file) ".xyz")))))))
 
-
-        )
-      )
-
-
-    #_
     (testing "async"
       (s3/with-client [s3 (assoc aCONFIG :multipartEnabled false)]
-
         (let [body "hello"
               key (format "test/%s/file.bin" (gensym "file"))]
 
           @(s3/putObject s3 bucket key body)
 
-          #_
           (testing "as bytes"
-            (let [response (s3/getObjectAsBytes s3 bucket key)]
-              (is (= {:checksumTypeAsString nil
-                      :content [104 101 108 108 111]
-                      :contentDisposition nil
-                      :contentEncoding nil
-                      :contentLanguage nil
-                      :contentLength 5
-                      :contentRange nil
-                      :contentType "text/plain;charset=UTF-8"
-                      :deleteMarker nil
-                      :eTag "\"5d41402abc4b2a76b9719d911017c592\""
-                      :expiration nil
-                      :expiresString nil
-                      :lastModified any/Instant
-                      :versionId nil}
+            (let [response @(s3/getObjectAsBytes s3 bucket key)]
+              (is (= {:content [104 101 108 108 111]}
                      (-> response
-                         (update :content vec))))))
+                         (update :content vec)
+                         (select-keys [:content]))))))
 
-          #_
           (testing "as stream"
             (let [response (s3/getObjectAsStream s3 bucket key)]
-              (is (instance? InputStream (:content response)))
-              (is (= 5 (-> response :contentLength)))
-              (is (= "hello" (-> response :content slurp)))))
+              (is (instance? InputStream (:content @response)))
+              (is (= 5 (-> @response :contentLength)))
+              (is (= "hello" (-> @response :content slurp)))))
 
-          ;; todo: content range/multipart
           (testing "as file"
             (let [file
                   (doto (File/createTempFile "xxx" ".bar")
                     (.deleteOnExit))
-                  response @(s3/getObjectAsFile s3 bucket key file)]
-              (is (= 1 response))
-              ))))))
-  )
 
+                  file-str
+                  (str file)
 
-;; get object bytes
-;; get object stream
-;; get object file
-;; get object temp file
+                  response
+                  (s3/getObjectAsFile s3 bucket key file-str)]
+
+              (is (map? @response))
+              (is (instance? File (:content @response)))
+              (is (= "hello" (slurp (:content @response))))))
+
+          (testing "as temp file"
+            (let [response
+                  (s3/getObjectAsTempFile s3 bucket key {:deleteOnExit true
+                                                         :prefix "test_"
+                                                         :suffix ".xyz"})
+                  ^File file (:content @response)]
+              (is (map? @response))
+              (is (instance? File file))
+              (is (= "hello" (slurp file)))
+              (is (str/starts-with? (.getName file) "test_"))
+              (is (str/ends-with? (.getName file) ".xyz")))))))))
+
 
 ;; list buckets paginator
 ;; list objects v2 paginator
 ;; presign url
-
 
 
 

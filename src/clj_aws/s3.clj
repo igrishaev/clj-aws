@@ -166,7 +166,7 @@
         (s3/->File file)
 
         finalize
-        (fn [data]
+        (util/fn-once [data]
           (assoc data :content file))]
 
     (if (proto/async? s3)
@@ -175,13 +175,7 @@
             (s3/call-client-async getObject request transformer)
             (fut/then-fn finalize)))
 
-      (with-open [out ;; TODO
-                  #_
-                  (Files/newOutputStream (s3/->Path file)
-                                         (into-array java.nio.file.StandardOpenOption
-                                                     [java.nio.file.StandardOpenOption/CREATE]))
-
-                  (clojure.java.io/output-stream file)]
+      (with-open [out (s3/->OutputStream file)]
         (let [transformer (s3/->ResponseTransformer out)]
           (-> s3
               (s3/call-client-sync getObject request transformer)
