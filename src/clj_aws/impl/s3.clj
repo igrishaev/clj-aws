@@ -478,13 +478,15 @@
     (string? x) (Region/of x)
     :else (error! "wrong region: %s" x)))
 
-(defn listBucketsCallback__async [^S3AsyncClient s3 ^ListBucketsRequest request f]
+(defn listBucketsMap__async
+  [^S3AsyncClient s3 ^ListBucketsRequest request fn-response]
   (let [publisher (.listBucketsPaginator s3 request)
         collector (atom [])
-        future-ok (.subscribe ^ListBucketsPublisher publisher
-                              (fn [response]
-                                (let [result (f (proto/->clj response))]
-                                  (swap! collector conj result))))]
+        future-ok (.subscribe
+                   ^ListBucketsPublisher publisher
+                   (fn [response]
+                     (let [result (-> response proto/->clj fn-response)]
+                       (swap! collector conj result))))]
     (-> future-ok
         (fut/then [_] @collector))))
 

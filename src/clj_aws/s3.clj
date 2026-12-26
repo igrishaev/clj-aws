@@ -240,17 +240,18 @@
   (let [request (s3/->ListBucketsRequest opt)]
     (s3/call-client s3 listBuckets request)))
 
-#_
 (defn listBucketsPaginator [s3 & [opt]]
   (let [request (s3/->ListBucketsRequest opt)]
-    (s3/call-client s3 listBucketsPaginator request)))
+    (if (proto/async? s3)
+      (error! "listBucketsPaginator is available in sync mode only")
+      (s3/call-client s3 listBucketsPaginator request))))
 
-(defn listBucketsCallback [s3 f & [opt]]
+(defn listBucketsMap [s3 fn-response & [opt]]
   (let [request (s3/->ListBucketsRequest opt)]
     (if (proto/async? s3)
-      (s3/listBucketsCallback__async s3 request f)
+      (s3/listBucketsMap__async s3 request fn-response)
       (let [response (s3/call-client-sync s3 listBucketsPaginator request)]
-        (map f response)))))
+        (map fn-response response)))))
 
 (defn headBucket [s3 bucket & [opt]]
   (let [request (-> opt

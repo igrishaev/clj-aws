@@ -10,3 +10,7 @@ docker-up: docker-down docker-rm
 
 repl:
 	AWS_REGION=us-west-1 lein with-profile +test repl
+
+.PHONY: test
+test:
+	lein test

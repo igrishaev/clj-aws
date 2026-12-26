@@ -52,37 +52,24 @@
         (is (instance? S3AsyncClient s3))))))
 
 (deftest test-list-buckets-result
-  (let [result {:buckets
-                [{:bucketArn nil
-                  :bucketRegion "us-east-1"
-                  :creationDate any/Instant
-                  :name "bucket1"}
-                 {:bucketArn nil
-                  :bucketRegion "us-east-1"
-                  :creationDate any/Instant
-                  :name "bucket2"}
-                 {:bucketArn nil
-                  :bucketRegion "us-east-1"
-                  :creationDate any/Instant
-                  :name "bucket3"}
-                 {:bucketArn nil
-                  :bucketRegion "us-east-1"
-                  :creationDate any/Instant
-                  :name "bucket4"}
-                 {:bucketArn nil
-                  :bucketRegion "us-east-1"
-                  :creationDate any/Instant
-                  :name "bucket5"}]
+  (let [result {:buckets any/vector
                 :continuationToken nil
                 :hasBuckets true
                 :owner
-                {:id any/string
-                 :displayName nil}
+                {:displayName nil
+                 :id "79a59df900b949e55d96a1e698fbacedfd6e09d98eacf8f8d5218e7cd47ef2be"}
                 :prefix nil}]
 
     (testing "sync"
       (s3/with-client [s3 CONFIG]
-        (is (= result (s3/listBuckets s3)))))
+        (is (= result (s3/listBuckets s3)))
+        (is (= {:bucketArn nil
+                :bucketRegion "us-east-1"
+                :creationDate any/Instant
+                :name any/string}
+               (-> (s3/listBuckets s3)
+                   :buckets
+                   first)))))
 
     (testing "async"
       (s3/with-client [s3 aCONFIG]
@@ -173,93 +160,79 @@
     (let [key (format "foo/bar/file_%s.bin" i)]
       (s3/putObject s3 bucket key "test"))))
 
-(defmacro with-bucket [[s3 bucket] & body]
-  `(let [s3# ~s3 bucket# ~bucket]
-     (s3/createBucket s3# bucket#)
-     (try
-       ~@body ;; TODO cleanup bucket
-       (finally
-         #_
-         (s3/deleteBucket s3# bucket#)))))
-
 (deftest test-list-objects
-
-  (testing "sync"
-
-    (let [bucket (str (gensym "bucket"))]
+  (let [bucket "bucket5"]
+    (testing "sync"
       (s3/with-client [s3 CONFIG]
-        (with-bucket [s3 bucket]
-          (spam-objects s3 bucket 10)
+        (spam-objects s3 bucket 10)
 
-          (testing "default"
-            (let [result (s3/listObjects s3 bucket)]
-              (is (= {:nextMarker nil
-                      :encodingTypeAsString nil
-                      :maxKeys 1000
-                      :name bucket
-                      :marker nil
-                      :prefix nil
-                      :delimiter nil
-                      :hasContents true
-                      :isTruncated false}
-                     (dissoc result :contents)))
-              (is (= {:key "foo/bar/file_0.bin"
-                      :storageClassAsString "STANDARD"
-                      :eTag "\"098f6bcd4621d373cade4e832627b4f6\""
-                      :size 4
-                      :hasChecksumAlgorithm true
-                      :checksumTypeAsString "FULL_OBJECT"
-                      :lastModified any/Instant
-                      :owner {:id "79a59df900b949e55d96a1e698fbacedfd6e09d98eacf8f8d5218e7cd47ef2be"
-                              :displayName nil}}
-                     (-> result :contents first)))))
+        (testing "default"
+          (let [result (s3/listObjects s3 bucket)]
+            (is (= {:nextMarker nil
+                    :encodingTypeAsString nil
+                    :maxKeys 1000
+                    :name bucket
+                    :marker nil
+                    :prefix nil
+                    :delimiter nil
+                    :hasContents true
+                    :isTruncated false}
+                   (dissoc result :contents)))
+            (is (= {:key "foo/bar/file_0.bin"
+                    :storageClassAsString "STANDARD"
+                    :eTag "\"098f6bcd4621d373cade4e832627b4f6\""
+                    :size 4
+                    :hasChecksumAlgorithm true
+                    :checksumTypeAsString "FULL_OBJECT"
+                    :lastModified any/Instant
+                    :owner {:id "79a59df900b949e55d96a1e698fbacedfd6e09d98eacf8f8d5218e7cd47ef2be"
+                            :displayName nil}}
+                   (-> result :contents first)))))
 
-          (testing "paginate"
-            (let [result (s3/listObjects s3 bucket {:maxKeys 3})]
-              (is (= {:nextMarker "foo/bar/file_2.bin"
-                      :encodingTypeAsString nil
-                      :maxKeys 3
-                      :name bucket
-                      :marker nil
-                      :prefix nil
-                      :delimiter nil
-                      :hasContents true
-                      :isTruncated true}
-                     (dissoc result :contents)))
-              (is (= "foo/bar/file_0.bin"
-                     (-> result :contents first :key)))
-              (is (= 3
-                     (-> result :contents count))))
+        (testing "paginate"
+          (let [result (s3/listObjects s3 bucket {:maxKeys 3})]
+            (is (= {:nextMarker "foo/bar/file_2.bin"
+                    :encodingTypeAsString nil
+                    :maxKeys 3
+                    :name bucket
+                    :marker nil
+                    :prefix nil
+                    :delimiter nil
+                    :hasContents true
+                    :isTruncated true}
+                   (dissoc result :contents)))
+            (is (= "foo/bar/file_0.bin"
+                   (-> result :contents first :key)))
+            (is (= 3
+                   (-> result :contents count))))
 
-            (let [result (s3/listObjects s3 bucket {:maxKeys 2
-                                                    :marker "foo/bar/file_2.bin"})]
-              (is (= "foo/bar/file_3.bin"
-                     (-> result :contents first :key)))
-              (is (= 2
-                     (-> result :contents count)))))
+          (let [result (s3/listObjects s3 bucket {:maxKeys 2
+                                                  :marker "foo/bar/file_2.bin"})]
+            (is (= "foo/bar/file_3.bin"
+                   (-> result :contents first :key)))
+            (is (= 2
+                   (-> result :contents count)))))))
 
-          (testing "async"
-            (s3/with-client [s3 aCONFIG]
-              (let [result (s3/listObjects s3 bucket)]
-                (is (= {:nextMarker nil
-                        :encodingTypeAsString nil
-                        :maxKeys 1000
-                        :name bucket
-                        :marker nil
-                        :prefix nil
-                        :delimiter nil
-                        :hasContents true
-                        :isTruncated false}
-                       (dissoc @result :contents)))))))))))
+    (testing "async"
+      (s3/with-client [s3 aCONFIG]
+        (let [result (s3/listObjects s3 bucket)]
+          (is (= {:nextMarker nil
+                  :encodingTypeAsString nil
+                  :maxKeys 1000
+                  :name bucket
+                  :marker nil
+                  :prefix nil
+                  :delimiter nil
+                  :hasContents true
+                  :isTruncated false}
+                 (dissoc @result :contents))))))))
 
 
 (deftest test-list-objects-v2
-
-  (testing "sync"
-
-    (let [bucket (str (gensym "bucket"))]
-      (s3/with-client [s3 CONFIG]
-        (with-bucket [s3 bucket]
+  (let [bucket "bucket4"]
+    (testing "sync"
+      (let []
+        (s3/with-client [s3 CONFIG]
           (spam-objects s3 bucket 10)
 
           (testing "default"
@@ -305,24 +278,24 @@
               (is (= "foo/bar/file_3.bin"
                      (-> result :contents first :key)))
               (is (= 2
-                     (-> result :contents count)))))
+                     (-> result :contents count))))))))
 
-          (testing "async"
-            (s3/with-client [s3 aCONFIG]
-              (let [result (s3/listObjectsV2 s3 bucket)]
-                (is (= {:continuationToken nil
-                        :keyCount 10
-                        :encodingTypeAsString nil
-                        :maxKeys 1000
-                        :hasCommonPrefixes false
-                        :name bucket
-                        :nextContinuationToken nil
-                        :prefix nil
-                        :delimiter nil
-                        :startAfter nil
-                        :hasContents true
-                        :isTruncated false}
-                       (dissoc @result :contents)))))))))))
+    (testing "async"
+      (s3/with-client [s3 aCONFIG]
+        (let [result (s3/listObjectsV2 s3 bucket)]
+          (is (= {:continuationToken nil
+                  :keyCount 10
+                  :encodingTypeAsString nil
+                  :maxKeys 1000
+                  :hasCommonPrefixes false
+                  :name bucket
+                  :nextContinuationToken nil
+                  :prefix nil
+                  :delimiter nil
+                  :startAfter nil
+                  :hasContents true
+                  :isTruncated false}
+                 (dissoc @result :contents))))))))
 
 
 (deftest put-head-delete-object
@@ -407,7 +380,7 @@
 
 (deftest test-put-body-types
 
-  (let [bucket "bucket1"
+  (let [bucket "bucket5"
         data "hello"
         len (count data)]
 
@@ -429,7 +402,7 @@
 
 (deftest test-put-input-stream-cases
 
-  (let [bucket "bucket1"]
+  (let [bucket "bucket5"]
 
     (testing "sync"
       (s3/with-client [s3 CONFIG]
@@ -512,7 +485,7 @@
 
 (deftest test-get-object-cases
 
-  (let [bucket "bucket1"]
+  (let [bucket "bucket5"]
 
     (testing "sync"
       (s3/with-client [s3 CONFIG]
@@ -615,7 +588,7 @@
               (is (str/ends-with? (.getName file) ".xyz")))))))))
 
 
-(deftest test-list-bucket-callback
+(deftest test-list-bucket-map
 
   (testing "sync"
 
@@ -624,11 +597,11 @@
       (testing "ok"
         (let [capture! (atom 0)
               result
-              (s3/listBucketsCallback s3
-                                      (fn [response]
-                                        (swap! capture! inc)
-                                        (-> response :buckets count))
-                                      {:maxBuckets 2})]
+              (s3/listBucketsMap s3
+                                 (fn [response]
+                                   (swap! capture! inc)
+                                   (-> response :buckets count))
+                                 {:maxBuckets 2})]
 
           (is (= 0 @capture!))
 
@@ -644,13 +617,13 @@
       (testing "error"
         (let [capture! (atom 0)
               result
-              (s3/listBucketsCallback s3
-                                      (fn [response]
-                                        (when (-> response :buckets first :name (= "bucket3"))
-                                          (/ 0 0))
-                                        (swap! capture! inc)
-                                        (-> response :buckets count))
-                                      {:maxBuckets 2})]
+              (s3/listBucketsMap s3
+                                 (fn [response]
+                                   (when (-> response :buckets first :name (= "bucket3"))
+                                     (/ 0 0))
+                                   (swap! capture! inc)
+                                   (-> response :buckets count))
+                                 {:maxBuckets 2})]
 
           (is (= 0 @capture!))
 
@@ -671,21 +644,21 @@
 
       (testing "ok"
         (let [result
-              (s3/listBucketsCallback s3
-                                      (fn [response]
-                                        (-> response :buckets count))
-                                      {:maxBuckets 2})]
+              (s3/listBucketsMap s3
+                                 (fn [response]
+                                   (-> response :buckets count))
+                                 {:maxBuckets 2})]
 
           (is (= [2 2 1] @result))))
 
       (testing "error"
         (let [result
-              (s3/listBucketsCallback s3
-                                      (fn [response]
-                                        (if (-> response :buckets first :name (= "bucket3"))
-                                          (/ 0 0)
-                                          (-> response :buckets count)))
-                                      {:maxBuckets 2})]
+              (s3/listBucketsMap s3
+                                 (fn [response]
+                                   (if (-> response :buckets first :name (= "bucket3"))
+                                     (/ 0 0)
+                                     (-> response :buckets count)))
+                                 {:maxBuckets 2})]
           (try
             @result
             (is false)
@@ -693,176 +666,66 @@
               (is e))))))))
 
 
-;; list buckets paginator
+(deftest test-list-buckets-paginator
+  (testing "sync"
+    (s3/with-client [s3 CONFIG]
+      (testing "Cartesian production"
+        (let [bucket-responses
+              (s3/listBucketsPaginator s3 {:maxBuckets 2})
+
+              buckets
+              (for [{:keys [buckets]}
+                    bucket-responses
+
+                    {:keys [name]}
+                    buckets]
+
+                {:bucket name})]
+
+          (is (= #{{:bucket "bucket1"}
+                   {:bucket "bucket2"}
+                   {:bucket "bucket3"}
+                   {:bucket "bucket4"}
+                   {:bucket "bucket5"}}
+                 (set buckets)))))))
+
+  (testing "async"
+    (s3/with-client [s3 aCONFIG]
+      (try
+        (s3/listBucketsPaginator s3 {:maxBuckets 2})
+        (is false)
+        (catch RuntimeException e
+          (is e))))))
+
+
 ;; list objects v2 paginator
 ;; presign url
 
-
-
 #_
-(deftest test-object-pipeline-sync
+(comment
 
-  (let [bodies ["test"
-                (-> "test" .getBytes)
-                ;; (-> "test" .getBytes io/input-stream)
+  (doseq [{:keys [buckets]}
+          (s3/listBucketsPaginator)
 
-                ;; file
-                ;; path
-                ;; bb
-                ;; input stream
-                ;; something else
-                ]]
+          bucket
+          buckets])
 
-    (s3/with-client [s3 CONFIG]
+  (s3/listBucketsPaginator
+   (fn [{:keys [buckets]}]
+     (doseq [bucket buckets]
+       ...)))
 
-      (doseq [[i body] (enumerate bodies)]
-        (testing (format "put object sync %s %s" i (type body))
-          (let [key (format "foo/bar/file_%s.bin" i)
-                result (s3/putObject s3 "bucket1" key body)]
-            (is (map? result)))))
+  (doseq [{:keys [buckets]}
+          (s3/listBucketsPaginator)
 
-      #_
-      (let [result (s3/listObjects s3 "bucket1")]
-        (is (= 1 result))
-        )
+          bucket
+          buckets]
 
-      (let [result (s3/listObjectsV2 s3 "bucket1")]
-        (is (= 1 result))
-        )
-
-      #_
-      (let [result (s3/headObject s3 "bucket1" "foo/bar/file_0.bin")]
-        (is (= 1 result))
-        )
-
-      #_
-      (let [result (s3/getObjectAsBytes s3 "bucket1" "foo/bar/file_0.bin")]
-        (is (= 33 result))
-        )
-
-      #_
-      (let [result (s3/getObjectAsStream s3 "bucket1" "foo/bar/file_0.bin")]
-        (is (= 55 result))
-        )
-
-      (let [file (format "%s.bin" (random-uuid))
-            result (s3/getObjectAsFile s3 "bucket1" "foo/bar/file_0.bin" file)]
-        (is (= 1 result))
-        )
-
-      #_
-      (let [result (s3/deleteObject s3 "bucket1" "foo/bar/file_0.bin")]
-        (is (= 1 result))
-        )
-
-
-
-
-      )
-
-
-
-
-
-    )
+    ...)
 
 
   )
 
-
-(deftest test-object-pipeline-async
-
-  (let [bodies ["test"
-                (-> "test" .getBytes)
-                ;; (-> "test" .getBytes io/input-stream)
-
-                ;; file
-                ;; path
-                ;; bb
-                ;; input stream
-                ;; something else
-                ]]
-
-    (s3/with-client [s3 aCONFIG]
-
-      (doseq [[i body] (enumerate bodies)]
-        (testing (format "put object sync %s %s" i (type body))
-          (let [key (format "foo/bar/file_%s.bin" i)
-                result (s3/putObject s3 "bucket1" key body)]
-            (is (map? @result)))))
-
-      #_
-      (let [result (s3/listObjects s3 "bucket1")]
-        (is (= 1 result))
-        )
-
-
-
-      (let [result (s3/headObject s3 "bucket1" "foo/bar/file_0.bin")]
-        (is (= 1 @result))
-        )
-
-      #_
-      (let [result (s3/getObjectAsBytes s3 "bucket1" "foo/bar/file_0.bin")]
-        (is (= 1 @result))
-        )
-
-      #_
-      (let [result (s3/getObjectAsStream s3 "bucket1" "foo/bar/file_0.bin")]
-        (is (= 1 @result))
-        )
-
-
-      (let [file (format "%s.bin" (random-uuid))
-            result (s3/getObjectAsFile s3 "bucket1" "foo/bar/file_0.bin" file)]
-        (is (= 1 @result))
-        )
-
-      (let [result (s3/deleteObject s3 "bucket1" "foo/bar/file_0.bin")]
-        (is (= 1 @result))
-        )
-
-
-
-
-      )
-
-
-
-
-
-    )
-
-  #_
-  (testing "sync bytes"
-    (let [content (.getBytes "hello")]
-      (s3/with-client [s3 CONFIG]
-        (let [result (s3/putObject s3 "bucket1" "foo/file1" content)]
-          (is (= {:bucketKeyEnabled nil
-                  :checksumTypeAsString nil
-                  :eTag "\"5d41402abc4b2a76b9719d911017c592\""
-                  :expiration nil
-                  :serverSideEncryptionAsString nil
-                  :size 5
-                  :versionId nil}
-                 result))))))
-
-  #_
-  (testing "async"
-    (let [content (.getBytes "hello")]
-      (s3/with-client [s3 aCONFIG]
-        (let [result (s3/putObject s3 "bucket1" "foo/file2" content)]
-          (is (= {:bucketKeyEnabled nil
-                  :checksumTypeAsString nil
-                  :eTag "\"5d41402abc4b2a76b9719d911017c592\""
-                  :expiration nil
-                  :serverSideEncryptionAsString nil
-                  :size 5
-                  :versionId nil}
-                 @result)))))))
-
-
-;; test input stream content-length nil
 
 
 #_
