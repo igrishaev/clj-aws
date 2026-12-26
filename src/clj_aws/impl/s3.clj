@@ -493,6 +493,16 @@
       ((fn -recur []
          (lazy-seq
           (when (.hasNext iterator)
+            (let [response ^ListBucketsResponse (.next iterator)
+                  buckets (-> response .buckets proto/->clj)]
+              (concat buckets (-recur)))))))))
+
+  #_
+  (->clj [this]
+    (let [iterator (.iterator this)]
+      ((fn -recur []
+         (lazy-seq
+          (when (.hasNext iterator)
             (cons (-> iterator .next proto/->clj)
                   (-recur))))))))
 
