@@ -298,6 +298,45 @@
                  (dissoc @result :contents))))))))
 
 
+(deftest test-list-objects-v2
+  (let [bucket "bucket4"]
+    (testing "sync"
+      (let []
+        (s3/with-client [s3 CONFIG]
+          (spam-objects s3 bucket 10)
+
+          (testing "Cartesian production"
+
+            (let [items
+                  (for [{:keys [contents]}
+                        (s3/listObjectsV2Paginator s3 bucket {:maxKeys 2})
+
+                        {:keys [key]}
+                        contents]
+
+                    {:key key})]
+
+              (is (= #{{:key "foo/bar/file_6.bin"}
+                       {:key "foo/bar/file_2.bin"}
+                       {:key "foo/bar/file_4.bin"}
+                       {:key "foo/bar/file_9.bin"}
+                       {:key "foo/bar/file_8.bin"}
+                       {:key "foo/bar/file_5.bin"}
+                       {:key "foo/bar/file_3.bin"}
+                       {:key "foo/bar/file_1.bin"}
+                       {:key "foo/bar/file_0.bin"}
+                       {:key "foo/bar/file_7.bin"}}
+                     (set items))))))))
+
+    (testing "async"
+      (s3/with-client [s3 aCONFIG]
+        (try
+          (s3/listObjectsV2Paginator s3 bucket {:maxKeys 2})
+          (is false)
+          (catch RuntimeException e
+            (is e)))))))
+
+
 (deftest put-head-delete-object
 
   (let [bucket "bucket1"
@@ -698,68 +737,4 @@
           (is e))))))
 
 
-;; list objects v2 paginator
 ;; presign url
-
-#_
-(comment
-
-  (doseq [{:keys [buckets]}
-          (s3/listBucketsPaginator)
-
-          bucket
-          buckets])
-
-  (s3/listBucketsPaginator
-   (fn [{:keys [buckets]}]
-     (doseq [bucket buckets]
-       ...)))
-
-  (doseq [{:keys [buckets]}
-          (s3/listBucketsPaginator)
-
-          bucket
-          buckets]
-
-    ...)
-
-
-  )
-
-
-
-#_
-(deftest test-list-bucket-paginate
-  (testing "sync"
-    (s3/with-client [s3 CONFIG]
-      (let [paginator
-            (s3/listBucketsPaginator s3 {:maxBuckets 3})]
-
-        (is (instance? clojure.lang.LazySeq paginator))
-
-        (let [[r1 r2 r3] paginator]
-
-          (is (= #{"bucket1" "bucket2" "bucket3"}
-                 (->> r1
-                      (:buckets)
-                      (map :name)
-                      (set))))
-
-          (is (= #{"bucket4" "bucket5"}
-                 (->> r2
-                      (:buckets)
-                      (map :name)
-                      (set))))
-
-          (is (nil? r3))))))
-
-  (testing "async"
-    (s3/with-client [s3 aCONFIG]
-      (let [paginator
-            (s3/listBucketsPaginator s3 {:maxBuckets 3})]
-
-        (Thread/sleep 2000)
-
-        (is (= 1 @paginator))
-
-        ))))

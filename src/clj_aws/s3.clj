@@ -223,11 +223,15 @@
                     (s3/->ListObjectsV2Request))]
     (s3/call-client s3 listObjectsV2 request)))
 
+;; TODO listObjectsV2Map
+
 (defn listObjectsV2Paginator [s3 bucket & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/->ListObjectsV2Request))]
-    (s3/call-client s3 listObjectsV2Paginator request)))
+    (if (proto/async? s3)
+      (error! "listObjectsV2Paginator is available in sync mode only")
+      (s3/call-client s3 listObjectsV2Paginator request))))
 
 (defn deleteObject [s3 bucket key & [opt]]
   (let [request (-> opt
@@ -270,6 +274,7 @@
                     (s3/with-bucket bucket)
                     (s3/->CreateBucketRequest))]
     (s3/call-client s3 createBucket request)))
+
 
 
 ;; get as file decide output stream

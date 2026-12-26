@@ -46,7 +46,8 @@
                                        S3AsyncClient
                                        S3AsyncClientBuilder)
    (software.amazon.awssdk.services.s3.paginators ListBucketsIterable
-                                                  ListBucketsPublisher)
+                                                  ListBucketsPublisher
+                                                  ListObjectsV2Iterable)
    (software.amazon.awssdk.services.s3.model GetObjectRequest
                                              PutObjectResponse
                                              HeadObjectRequest
@@ -496,18 +497,23 @@
   S3AsyncClient (async? [_] true)
   S3AsyncClientBuilder (async? [_] true))
 
-(extend-protocol proto/IClojure
-
-  nil (->clj [_] nil)
-
-  ListBucketsIterable
-  (->clj [this]
-    (let [iterator (.iterator this)]
+(defn Iterable->clj [^Iterable this]
+  (let [iterator (.iterator this)]
       ((fn -recur []
          (lazy-seq
           (when (.hasNext iterator)
             (cons (-> iterator .next proto/->clj)
                   (-recur))))))))
+
+(extend-protocol proto/IClojure
+
+  nil (->clj [_] nil)
+
+  ListObjectsV2Iterable
+  (->clj [this] (Iterable->clj this))
+
+  ListBucketsIterable
+  (->clj [this] (Iterable->clj this))
 
   ListObjectsResponse
   (->clj [this]
