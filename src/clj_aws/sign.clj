@@ -6,6 +6,8 @@
   (:import
    (software.amazon.awssdk.services.s3.presigner S3Presigner)))
 
+;; TODO from client
+;; TODO multiple bodies
 (defn presigner
   ^S3Presigner
   [{:keys [accessKey
