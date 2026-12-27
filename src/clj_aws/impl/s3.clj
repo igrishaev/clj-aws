@@ -6,6 +6,7 @@
    [clj-aws.impl.util :as util :refer [error!]])
   (:import
    (java.net URI URL)
+   (software.amazon.awssdk.services.s3 S3Configuration)
    (software.amazon.awssdk.services.s3.presigner S3Presigner)
    (software.amazon.awssdk.awscore.presigner PresignedRequest)
 
@@ -694,8 +695,11 @@
       continuationToken
       hasBuckets
       clj/owner
-      prefix))
+      prefix)))
 
+;; -- presiginig --
+
+(extend-protocol proto/IClojure
   PresignedRequest
   (->clj [this]
     (util/->map this
@@ -704,62 +708,48 @@
       isBrowserExecutable
       signedHeaders)))
 
+(defn ->S3Configuration
+  ^S3Configuration [opt]
+  (util/build S3Configuration opt
+              [dualstackEnabled
+               accelerateModeEnabled
+               pathStyleAccessEnabled
+               chunkedEncodingEnabled
+               expectContinueEnabled
+               long/expectContinueThresholdInBytes
+               useArnRegionEnabled
+               multiRegionEnabled]))
 
-;;;;;;;;
+(defn with-duration [opt duration]
+  (assoc opt :signatureDuration duration))
 
+(defmacro call-presigner [presigner method & args]
+  `(proto/->clj (. ~(with-meta presigner {:tag `S3Presigner}) ~method ~@args)))
 
 (defn ->GetObjectPresignRequest
-  ^GetObjectPresignRequest [{:keys [getObjectRequest
-                                    signatureDuration]}]
+  ^GetObjectPresignRequest [{:as opt
+                             :keys [signatureDuration]}]
 
   (cond-> (GetObjectPresignRequest/builder)
 
-    getObjectRequest
-    (.getObjectRequest (->GetObjectRequest getObjectRequest))
+    :always
+    (.getObjectRequest (->GetObjectRequest opt))
 
-    signatureDuration
+    :always
     (.signatureDuration (->Duration signatureDuration))
 
     :finally
     (.build)))
 
 (defn ->HeadObjectPresignRequest
-  ^HeadObjectPresignRequest [{:keys [headObjectRequest
-                                     signatureDuration]}]
-
+  ^HeadObjectPresignRequest [{:as opt :keys [signatureDuration]}]
   (cond-> (HeadObjectPresignRequest/builder)
 
-    headObjectRequest
-    (.headObjectRequest (->HeadObjectRequest headObjectRequest))
+    :always
+    (.headObjectRequest (->HeadObjectRequest opt))
 
-    signatureDuration
+    :always
     (.signatureDuration (->Duration signatureDuration))
 
     :finally
     (.build)))
-
-
-;; TODO creds
-;; TODO better op
-(defn presignUrl [op
-                  {:as opt
-                   :keys [bucket
-                          key
-                          contentType
-                          signatureDuration]}]
-
-  (with-open [presigner (S3Presigner/create)]
-
-    (let [opt
-          (assoc opt
-                 :headObjectRequest opt
-                 :getObjectRequest op)
-
-          response
-          (case op
-            (:headObject)
-            (.presignHeadObject presigner (->HeadObjectPresignRequest opt))
-            (:getObject)
-            (.presignGetObject presigner (->GetObjectPresignRequest opt)))]
-
-      (proto/->clj response))))

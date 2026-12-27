@@ -1,0 +1,70 @@
+(ns clj-aws.sign
+  (:require
+   [clj-aws.impl.s3 :as s3]
+   [clj-aws.impl.util :as util :refer [error!]]
+   [clj-aws.impl.proto :as proto])
+  (:import
+   (software.amazon.awssdk.services.s3.presigner S3Presigner)))
+
+(defn presigner
+  ^S3Presigner
+  [{:keys [accessKey
+           secretKey
+           sessionToken
+           region
+           endpoint
+
+           ;; service config
+           pathStyleAccessEnabled
+           ;; and other
+           ] :as opt}]
+
+  (let [creds
+        (cond
+          (and accessKey secretKey sessionToken)
+          (s3/->AwsCredentials accessKey secretKey sessionToken)
+
+          (and accessKey secretKey)
+          (s3/->AwsCredentials accessKey secretKey))
+
+        provider
+        (when creds
+          (s3/->AwsCredentialsProvider creds))
+
+        service-config
+        (s3/->S3Configuration opt)]
+
+    (cond-> (S3Presigner/builder)
+
+      provider
+      (.credentialsProvider provider)
+
+      region
+      (.region (s3/->Region region))
+
+      endpoint
+      (.endpointOverride (s3/->URI endpoint))
+
+      service-config
+      (.serviceConfiguration service-config)
+
+      :finally
+      (.build))))
+
+(defmacro with-presigner [[bind & args] & body]
+  `(with-open [~bind (presigner ~@args)]
+     ~@body))
+
+(defn presignGetObject [presigner bucket key duration & [opt]]
+  (let [request (-> opt
+                    (s3/with-bucket bucket)
+                    (s3/with-key key)
+                    (s3/with-duration duration)
+                    (s3/->GetObjectPresignRequest))]
+    (s3/call-presigner presigner presignGetObject request)))
+
+
+(comment
+  (with-presigner [p {:pathStyleAccessEnabled true}]
+    (presignGetObject p "foo" "file/path.txt" 10000))
+  )
