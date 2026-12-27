@@ -13,14 +13,16 @@
 
 (defn client
 
-  ([accessKey secretKey]
-   (client {:accessKey accessKey
-            :secretKey secretKey}))
-
-  ([accessKey secretKey sessionToken]
+  ([accessKey secretKey region]
    (client {:accessKey accessKey
             :secretKey secretKey
-            :sessionToken sessionToken}))
+            :region region}))
+
+  ([accessKey secretKey sessionToken region]
+   (client {:accessKey accessKey
+            :secretKey secretKey
+            :sessionToken sessionToken
+            :region region}))
 
   ([{:keys [async?
 

@@ -1,7 +1,5 @@
-client params add region
-presigner from client
-presigner multiple bodies
-test presigner
+fix tests env var
+test presigner with real acc
 
 write docstrings and comments
 write readme

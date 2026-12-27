@@ -4,52 +4,68 @@
    [clj-aws.impl.util :as util :refer [error!]]
    [clj-aws.impl.proto :as proto])
   (:import
+   (software.amazon.awssdk.services.s3 S3Client)
    (software.amazon.awssdk.services.s3.presigner S3Presigner)))
 
 (defn presigner
-  ^S3Presigner
-  [{:keys [accessKey
-           secretKey
-           sessionToken
-           region
-           endpoint
+  (^S3Presigner [accessKey secretKey region]
+   (presigner {:accessKey accessKey
+               :secretKey secretKey
+               :region region}))
 
-           ;; service config
-           pathStyleAccessEnabled
-           ;; and other
-           ] :as opt}]
+  (^S3Presigner [accessKey secretKey sessionToken region]
+   (presigner {:accessKey accessKey
+               :secretKey secretKey
+               :sessionToken sessionToken
+               :region region}))
 
-  (let [creds
-        (cond
-          (and accessKey secretKey sessionToken)
-          (s3/->AwsCredentials accessKey secretKey sessionToken)
+  (^S3Presigner
+   [{:keys [accessKey
+            secretKey
+            sessionToken
+            region
+            endpoint
 
-          (and accessKey secretKey)
-          (s3/->AwsCredentials accessKey secretKey))
+            ;; service config
+            pathStyleAccessEnabled
+            s3Client
+            ;; and other...
+            ] :as opt}]
 
-        provider
-        (when creds
-          (s3/->AwsCredentialsProvider creds))
+   (let [creds
+         (cond
+           (and accessKey secretKey sessionToken)
+           (s3/->AwsCredentials accessKey secretKey sessionToken)
 
-        service-config
-        (s3/->S3Configuration opt)]
+           (and accessKey secretKey)
+           (s3/->AwsCredentials accessKey secretKey))
 
-    (cond-> (S3Presigner/builder)
+         provider
+         (when creds
+           (s3/->AwsCredentialsProvider creds))
 
-      provider
-      (.credentialsProvider provider)
+         service-config
+         (s3/->S3Configuration opt)]
 
-      region
-      (.region (s3/->Region region))
+     (cond-> (S3Presigner/builder)
 
-      endpoint
-      (.endpointOverride (s3/->URI endpoint))
+       provider
+       (.credentialsProvider provider)
 
-      service-config
-      (.serviceConfiguration service-config)
+       region
+       (.region (s3/->Region region))
 
-      :finally
-      (.build))))
+       endpoint
+       (.endpointOverride (s3/->URI endpoint))
+
+       s3Client
+       (.s3Client s3Client)
+
+       service-config
+       (.serviceConfiguration service-config)
+
+       :finally
+       (.build)))))
 
 (defmacro with-presigner [[bind & args] & body]
   `(with-open [~bind (presigner ~@args)]

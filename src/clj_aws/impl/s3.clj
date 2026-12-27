@@ -440,9 +440,34 @@
 (defn ->PutObjectRequest
   ^PutObjectRequest [opt]
   (util/build PutObjectRequest opt
-              [bucket
+              [^String acl
+               bucket
+               cacheControl
+               contentDisposition
+               contentEncoding
+               contentLanguage
+               long/contentLength
+               contentMD5
+               contentType
+               ^String checksumAlgorithm
+               checksumSHA1
+               checksumSHA256
+               checksumSHA512
+               checksumMD5
+               expires
+               ifMatch
+               ifNoneMatch
+               grantFullControl
+               grantRead
+               grantReadACP
+               grantWriteACP
                key
-               long/contentLength]))
+               long/writeOffsetBytes
+               metadata
+               ^String serverSideEncryption
+               ^String storageClass
+               ^String tagging
+               ^String objectLockMode]))
 
 (defn ->GetObjectRequest
   ^GetObjectRequest [opt]
