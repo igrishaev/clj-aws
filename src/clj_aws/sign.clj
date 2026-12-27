@@ -63,6 +63,23 @@
                     (s3/->GetObjectPresignRequest))]
     (s3/call-presigner presigner presignGetObject request)))
 
+(defn presignHeadObject [presigner bucket key duration & [opt]]
+  (let [request (-> opt
+                    (s3/with-bucket bucket)
+                    (s3/with-key key)
+                    (s3/with-duration duration)
+                    (s3/->HeadObjectPresignRequest))]
+    (s3/call-presigner presigner presignHeadObject request)))
+
+
+;; presignGetPart
+;; presignHeadBucket
+;; presignPutObject
+;; presignDeleteObject
+;; presignCreateMultipartUpload
+;; presignUploadPart
+;; presignCompleteMultipartUpload
+;; presignAbortMultipartUpload
 
 (comment
   (with-presigner [p {:pathStyleAccessEnabled true}]
