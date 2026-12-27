@@ -13,7 +13,10 @@
    (software.amazon.awssdk.services.s3.presigner.model GetObjectPresignRequest
                                                        HeadObjectPresignRequest
                                                        PresignedGetObjectRequest
-                                                       HeadObjectPresignRequest)
+                                                       HeadObjectPresignRequest
+                                                       DeleteObjectPresignRequest
+                                                       HeadBucketPresignRequest
+                                                       PutObjectPresignRequest)
    (software.amazon.awssdk.core FileTransformerConfiguration
                                 FileTransformerConfiguration$FileWriteOption
                                 FileTransformerConfiguration$FailureBehavior)
@@ -747,6 +750,48 @@
 
     :always
     (.headObjectRequest (->HeadObjectRequest opt))
+
+    :always
+    (.signatureDuration (->Duration signatureDuration))
+
+    :finally
+    (.build)))
+
+(defn ->DeleteObjectPresignRequest
+  ^DeleteObjectPresignRequest [{:as opt :keys [signatureDuration]}]
+
+  (cond-> (DeleteObjectPresignRequest/builder)
+
+    :always
+    (.deleteObjectRequest (->DeleteObjectRequest opt))
+
+    :always
+    (.signatureDuration (->Duration signatureDuration))
+
+    :finally
+    (.build)))
+
+(defn ->HeadBucketPresignRequest
+  ^HeadBucketPresignRequest [{:as opt :keys [signatureDuration]}]
+
+  (cond-> (HeadBucketPresignRequest/builder)
+
+    :always
+    (.headBucketRequest (->HeadBucketRequest opt))
+
+    :always
+    (.signatureDuration (->Duration signatureDuration))
+
+    :finally
+    (.build)))
+
+(defn ->PutObjectPresignRequest
+  ^PutObjectPresignRequest [{:as opt :keys [signatureDuration]}]
+
+  (cond-> (PutObjectPresignRequest/builder)
+
+    :always
+    (.putObjectRequest (->PutObjectRequest opt))
 
     :always
     (.signatureDuration (->Duration signatureDuration))

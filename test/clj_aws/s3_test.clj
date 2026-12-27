@@ -788,6 +788,3 @@
         (is false)
         (catch RuntimeException e
           (is e))))))
-
-
-;; presign url

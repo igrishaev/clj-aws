@@ -6,8 +6,6 @@
   (:import
    (software.amazon.awssdk.services.s3.presigner S3Presigner)))
 
-;; TODO from client
-;; TODO multiple bodies
 (defn presigner
   ^S3Presigner
   [{:keys [accessKey
@@ -73,17 +71,32 @@
                     (s3/->HeadObjectPresignRequest))]
     (s3/call-presigner presigner presignHeadObject request)))
 
+(defn presignDeleteObject [presigner bucket key duration & [opt]]
+  (let [request (-> opt
+                    (s3/with-bucket bucket)
+                    (s3/with-key key)
+                    (s3/with-duration duration)
+                    (s3/->DeleteObjectPresignRequest))]
+    (s3/call-presigner presigner presignDeleteObject request)))
+
+(defn presignHeadBucket [presigner bucket duration & [opt]]
+  (let [request (-> opt
+                    (s3/with-bucket bucket)
+                    (s3/with-duration duration)
+                    (s3/->HeadBucketPresignRequest))]
+    (s3/call-presigner presigner presignHeadBucket request)))
+
+(defn presignPutObject [presigner bucket key duration & [opt]]
+  (let [request (-> opt
+                    (s3/with-bucket bucket)
+                    (s3/with-key key)
+                    (s3/with-duration duration)
+                    (s3/->PutObjectPresignRequest))]
+    (s3/call-presigner presigner presignPutObject request)))
+
 
 ;; presignGetPart
-;; presignHeadBucket
-;; presignPutObject
-;; presignDeleteObject
 ;; presignCreateMultipartUpload
 ;; presignUploadPart
 ;; presignCompleteMultipartUpload
 ;; presignAbortMultipartUpload
-
-(comment
-  (with-presigner [p {:pathStyleAccessEnabled true}]
-    (presignGetObject p "foo" "file/path.txt" 10000))
-  )
