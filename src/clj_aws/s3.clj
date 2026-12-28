@@ -1,4 +1,34 @@
 (ns clj-aws.s3
+  "
+  A number of top-level functions wrapping major S3 API
+  endpoints. Both S3Client and S3AsyncClient classes supported.
+  Naming rules follow the official Java doc, e.g. headObject,
+  putObject, accessKey and so one can find them easily.
+
+  The client is created with either `client` or `with-client`
+  forms. The API functions accept both S3Client and S3AsyncClient
+  instances and branch using internal macros. The S3AsyncClient
+  returns a `CompletableFuture` instance with its content
+  coerced to `Clojure`.
+
+  Usage:
+
+  (s3/with-client [s3 {:accessKey ...
+                       :secretKey ...
+                       :sessionToken ...
+                       :region ...
+                       :retryStrategy :adaptive
+                       :maxAttempts 16
+                       :apiCallTimeout 5000
+                       :apiCallAttemptTimeout 10000
+                       :multipartEnabled true
+                       :thresholdInBytes (* 8 1024 1024)
+                       :minimumPartSizeInBytes 16
+                       :apiCallBufferSizeInBytes (* 8 1024 1024)}]
+    (s3/listBuckets s3))
+
+  See docstrings and comments below.
+  "
   (:require
    [clj-aws.impl.s3 :as s3]
    [clj-aws.impl.fut :as fut]
@@ -12,6 +42,37 @@
 (set! *warn-on-reflection* true)
 
 (defn client
+  "
+  Build a client instance from a config map. Provides
+  a number of forms for such common cases like:
+
+  - public/secret keys + region
+  - public/secret/token + region
+  - a map of options for detailed control
+
+  Supported options:
+
+  | name                     | type          | default   | comment                                          |
+  |--------------------------+---------------+-----------+--------------------------------------------------|
+  | async?                   | bool          | false     | whether produce an async client                  |
+  | accessKey                | string        |           | a public key to be set explicitly                |
+  | secretKey                | string        |           | a secret key to be set explicitly                |
+  | sessionToken             | string        |           | a session token to be set explicitly             |
+  | region                   | string/Region |           | a region, gets coerced to Region                 |
+  | endpoint                 | string/URI    |           | a custom endpoint for S3-compatible services     |
+  |                          |               |           | like MinIO or Docker, e.g. http://localhost:9090 |
+  | forcePathStyle           |               |           |                                                  |
+  | retryStrategy            | keyword       | :adaptive |                                                  |
+  | maxAttempts              |               |           |                                                  |
+  | headers                  |               |           |                                                  |
+  | apiCallTimeout           |               |           |                                                  |
+  | apiCallAttemptTimeout    |               |           |                                                  |
+  | multipartEnabled         | bool          | true      |                                                  |
+  | thresholdInBytes         |               |           |                                                  |
+  | minimumPartSizeInBytes   |               |           |                                                  |
+  | apiCallBufferSizeInBytes |               |           |                                                  |
+
+  "
 
   ([accessKey secretKey region]
    (client {:accessKey accessKey
