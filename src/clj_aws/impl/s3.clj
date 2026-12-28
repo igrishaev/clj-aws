@@ -473,14 +473,22 @@
   ^GetObjectRequest [opt]
   (util/build GetObjectRequest opt
               [bucket
-               expectedBucketOwner
                ifMatch
                ifModifiedSince
                ifNoneMatch
                ifUnmodifiedSince
                key
+               range
+               responseCacheControl
+               responseContentDisposition
+               responseContentEncoding
+               responseContentLanguage
+               responseContentType
+               responseExpires
+               versionId
                partNumber
-               range]))
+               expectedBucketOwner
+               ^String checksumMode]))
 
 (defn ->ListBucketsRequest
   ^ListBucketsRequest [opt]

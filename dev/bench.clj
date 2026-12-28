@@ -1,6 +1,9 @@
 (ns bench
+  (:import
+   (java.io InputStream))
   (:require
    [clj-aws.s3 :as s3]
+   [clj-aws.sign :as sign]
 
    [clojure.java.io :as io]
    [virtuoso.v3 :as v]
@@ -13,9 +16,12 @@
   )
 
 
+(set! *warn-on-reflection* true)
+
+
 (def CONFIG
-  {:accessKey ""
-   :secretKey ""
+  {:accessKey "..."
+   :secretKey "..."
    :region "us-west-1"
    ;; :endpoint "http://localhost:9090"
    ;; :forcePathStyle true
@@ -90,7 +96,7 @@
         response (aws/invoke -S3 {:op :GetObject
                                   :request {:Bucket bucket
                                             :Key key}})]
-    (when-let [body (:Body response)]
+    (when-let [^InputStream body (:Body response)]
       (with-open [in body
                   out (java.io.ByteArrayOutputStream.)]
         (io/copy in out)
@@ -121,3 +127,16 @@
 
 
   )
+
+;; presigner
+
+(comment
+  (def -result
+    (sign/with-presigner [p {:accessKey ""
+                             :secretKey "+W"
+                             :region "us-west-1"}]
+      (sign/presignGetObject p
+                             "foo"
+                             "bar.jpg"
+                             60000
+                             {:responseContentDisposition "attachment"}))))
