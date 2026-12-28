@@ -29,7 +29,7 @@
     (sign/with-presigner [p {:accessKey "aaa"
                              :secretKey "bbb"
                              :sessionToken "ccc"
-                             :region "us-east-1"}]
+                             :region "us-west-1"}]
       (let [result
             (sign/presignGetObject p
                                    "bucket"
@@ -41,11 +41,11 @@
         (is (= {:url any/string
                 :expiration any/Instant
                 :isBrowserExecutable true
-                :signedHeaders {"host" ["bucket.s3.amazonaws.com"]}}
+                :signedHeaders {"host" ["bucket.s3.us-west-1.amazonaws.com"]}}
                result))
 
         (is (str/starts-with? url
-                              "https://bucket.s3.amazonaws.com/path/to/file.txt")))))
+                              "https://bucket.s3.us-west-1.amazonaws.com/path/to/file.txt")))))
 
   (testing "custom endpoint"
     (sign/with-presigner [p {:accessKey "aaa"
@@ -85,11 +85,11 @@
         (is (= {:url any/string
                 :expiration any/Instant
                 :isBrowserExecutable true
-                :signedHeaders {"host" ["s3.us-west-1.amazonaws.com"]}}
+                :signedHeaders {"host" ["s3.amazonaws.com"]}}
                result))
 
         (is (str/starts-with? url
-                              "https://s3.us-west-1.amazonaws.com/bucket/path/to/file.txt"))))))
+                              "https://s3.amazonaws.com/bucket/path/to/file.txt"))))))
 
 (deftest test-presignHeadObject
   (sign/with-presigner [p "aaa" "bbb" "us-east-1"]

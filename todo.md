@@ -1,4 +1,3 @@
-fix tests env var
 test presigner with real acc
 
 write docstrings and comments
