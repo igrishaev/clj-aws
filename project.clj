@@ -29,7 +29,6 @@
    [com.cognitect.aws/endpoints   "871.2.61.1"]
    [com.cognitect.aws/s3          "871.2.61.1"]]
 
-
   :dependencies
   [[software.amazon.awssdk/s3]
    [org.clojure/clojure :scope "provided"]]
@@ -43,6 +42,17 @@
      [com.cognitect.aws/api]
      [com.cognitect.aws/endpoints]
      [com.cognitect.aws/s3]]}
+
+   :graalvm
+   {:source-paths ["graalvm"]
+    :dependencies [[org.clojure/clojure]]
+    :main org.project
+    :target-path "target/uberjar"
+    :uberjar-name "graalvm-demo.jar"}
+
+   :uberjar
+   {:aot :all
+    :jvm-opts ["-Dclojure.compiler.direct-linking=true"]}
 
    :test
    {:dependencies

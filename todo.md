@@ -1,4 +1,3 @@
-test with native image
 write docstrings and comments
 split on subprojects
 write readme
