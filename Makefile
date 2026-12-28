@@ -9,7 +9,7 @@ docker-up: docker-down docker-rm
 	docker compose up
 
 repl:
-	lein with-profile +test repl
+	lein with-profile +test,+dev repl
 
 .PHONY: test
 test:
