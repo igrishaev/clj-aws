@@ -53,29 +53,29 @@
 
   Supported options:
 
-  | name                     | type             | default   | comment                                                |
-  |--------------------------+------------------+-----------+--------------------------------------------------------|
-  | async?                   | bool             | false     | Whether produce an async client.                       |
-  | accessKey                | string           |           | A public key to be set explicitly.                     |
-  | secretKey                | string           |           | A secret key to be set explicitly.                     |
-  | sessionToken             | string           |           | A session token to be set explicitlyl                  |
-  | region                   | string/Region    |           | A region, gets coerced to Region.                      |
-  | endpoint                 | string/URI       |           | A custom endpoint for S3-compatible services           |
-  |                          |                  |           | like MinIO or Docker, e.g. http://localhost:9090       |
-  | forcePathStyle           |                  |           |                                                        |
-  | retryStrategy            | keyword          | :adaptive | Sets the adaptive retrying policy. Both nil and        |
-  |                          |                  |           | :standard enable the standard one. Prefer adaptive     |
-  |                          |                  |           | policy for apps that rely on S3 heavily.               |
-  |                          |                  |           |                                                        |
-  | maxAttempts              | int/long         |           | A custom number of retry attempts.                     |
-  | headers                  | {String: String} |           | A map of String->String with custom headers            |
-  |                          |                  |           | to be sent by an underlying HTTP client.               |
-  | apiCallTimeout           | long             |           | How long to wait for the API response, in ms.          |
-  | apiCallAttemptTimeout    | long             |           | How long to wait in the middle of retries, in ms.      |
-  | multipartEnabled         | bool             | true      | Async only! Let putObject act like multipart upload.   |
-  | thresholdInBytes         | long             | 8Mb       | If a body larger than that, upload it using multipart. |
-  | minimumPartSizeInBytes   | long             |           | A minimum size of a part, when using mp-upload.        |
-  | apiCallBufferSizeInBytes | long             |           | ?                                                      |
+  | name                     | type             | default   | comment                                                 |
+  |--------------------------+------------------+-----------+---------------------------------------------------------|
+  | async?                   | bool             | false     | Whether produce an async client.                        |
+  | accessKey                | string           |           | A public key to be set explicitly.                      |
+  | secretKey                | string           |           | A secret key to be set explicitly.                      |
+  | sessionToken             | string           |           | A session token to be set explicitlyl                   |
+  | region                   | string/Region    |           | A region, gets coerced to Region.                       |
+  | endpoint                 | string/URI       |           | A custom endpoint for S3-compatible services            |
+  |                          |                  |           | like MinIO or Docker, e.g. http://localhost:9090        |
+  | forcePathStyle           | bool             | false     | Build https://aws.amazon.com/bucket/path/to/file URLs   |
+  |                          |                  |           | rather than https://bucket.aws.amazon.com/path/to/file. |
+  | retryStrategy            | keyword          | :adaptive | Sets the adaptive retrying policy. Both nil and         |
+  |                          |                  |           | :standard enable the standard one. Prefer adaptive      |
+  |                          |                  |           | policy for apps that rely on S3 heavily.                |
+  | maxAttempts              | int/long         |           | A custom number of retry attempts.                      |
+  | headers                  | {String: String} |           | A map of String->String with custom headers             |
+  |                          |                  |           | to be sent by an underlying HTTP client.                |
+  | apiCallTimeout           | long             |           | How long to wait for the API response, in ms.           |
+  | apiCallAttemptTimeout    | long             |           | How long to wait in the middle of retries, in ms.       |
+  | multipartEnabled         | bool             | true      | Async only! Let putObject act like multipart upload.    |
+  | thresholdInBytes         | long             | 8Mb       | If a body larger than that, upload it using multipart.  |
+  | minimumPartSizeInBytes   | long             |           | A minimum size of a part, when using mp-upload.         |
+  | apiCallBufferSizeInBytes | long             |           | ?                                                       |
 
   "
   ([accessKey secretKey region]
