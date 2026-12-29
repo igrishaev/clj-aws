@@ -475,7 +475,33 @@
             (s3/->RequestBody body contentLength charset)]
         (s3/call-client-sync s3 putObject request request-body)))))
 
-(defn listObjects [s3 bucket & [opt]]
+(defn listObjects
+  "
+  Fetch a number of S3 objects from a bucket. Only their metadata
+  is returned, not content. Works with both sync and async clients.
+
+  Pay attention this is a legacy API; listObjectsV2 is better for
+  production use.
+
+  Listing objects returns up to 1000 files. To get more, perform
+  another call passing the next marker. Objects might be
+  prefixed, e.g files/reports/2025.
+
+  Return a Clojure map derived from a ListObjectsRequest instance.
+
+  Options:
+
+  - bucket
+  - delimiter
+  - encodingType
+  - marker
+  - int/maxKeys
+  - prefix
+  - expectedBucketOwner
+  - requestPayer
+
+  "
+  [s3 bucket & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/->ListObjectsRequest))]

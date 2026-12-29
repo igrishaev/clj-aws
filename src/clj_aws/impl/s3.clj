@@ -193,10 +193,10 @@
               [bucket
                delimiter
                ^String encodingType
-               expectedBucketOwner
                marker
                int/maxKeys
                prefix
+               expectedBucketOwner
                ^String requestPayer]))
 
 (defn ->ListObjectsV2Request
