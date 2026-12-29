@@ -1,13 +1,14 @@
 (ns clj-aws.s3
   "
   A number of top-level functions wrapping major S3 API
-  endpoints. Both S3Client and S3AsyncClient classes supported.
-  Naming rules follow the official Java doc, e.g. headObject,
-  putObject, accessKey and so one can find them easily.
+  endpoints. Both `S3Client` and `S3AsyncClient` classes
+  supported. Naming rules follow the official Java doc,
+  e.g. `headObject`, `putObject`, `accessKey` and so one
+  can find them easily.
 
   The client is created with either `client` or `with-client`
-  forms. The API functions accept both S3Client and S3AsyncClient
-  instances and branch using internal macros. The S3AsyncClient
+  forms. The API functions accept both `S3Client` and `S3AsyncClient`
+  instances and branch using internal macros. The `S3AsyncClient`
   returns a `CompletableFuture` instance with its content
   coerced to `Clojure`.
 
@@ -27,7 +28,7 @@
                        :apiCallBufferSizeInBytes (* 8 1024 1024)}]
     (s3/listBuckets s3))
 
-  See docstrings and comments below.
+  See the docstrings and comments below across the code.
   "
   (:require
    [clj-aws.impl.s3 :as s3]
@@ -52,28 +53,31 @@
 
   Supported options:
 
-  | name                     | type          | default   | comment                                          |
-  |--------------------------+---------------+-----------+--------------------------------------------------|
-  | async?                   | bool          | false     | whether produce an async client                  |
-  | accessKey                | string        |           | a public key to be set explicitly                |
-  | secretKey                | string        |           | a secret key to be set explicitly                |
-  | sessionToken             | string        |           | a session token to be set explicitly             |
-  | region                   | string/Region |           | a region, gets coerced to Region                 |
-  | endpoint                 | string/URI    |           | a custom endpoint for S3-compatible services     |
-  |                          |               |           | like MinIO or Docker, e.g. http://localhost:9090 |
-  | forcePathStyle           |               |           |                                                  |
-  | retryStrategy            | keyword       | :adaptive |                                                  |
-  | maxAttempts              |               |           |                                                  |
-  | headers                  |               |           |                                                  |
-  | apiCallTimeout           |               |           |                                                  |
-  | apiCallAttemptTimeout    |               |           |                                                  |
-  | multipartEnabled         | bool          | true      |                                                  |
-  | thresholdInBytes         |               |           |                                                  |
-  | minimumPartSizeInBytes   |               |           |                                                  |
-  | apiCallBufferSizeInBytes |               |           |                                                  |
+  | name                     | type             | default   | comment                                                |
+  |--------------------------+------------------+-----------+--------------------------------------------------------|
+  | async?                   | bool             | false     | Whether produce an async client.                       |
+  | accessKey                | string           |           | A public key to be set explicitly.                     |
+  | secretKey                | string           |           | A secret key to be set explicitly.                     |
+  | sessionToken             | string           |           | A session token to be set explicitlyl                  |
+  | region                   | string/Region    |           | A region, gets coerced to Region.                      |
+  | endpoint                 | string/URI       |           | A custom endpoint for S3-compatible services           |
+  |                          |                  |           | like MinIO or Docker, e.g. http://localhost:9090       |
+  | forcePathStyle           |                  |           |                                                        |
+  | retryStrategy            | keyword          | :adaptive | Sets the adaptive retrying policy. Both nil and        |
+  |                          |                  |           | :standard enable the standard one. Prefer adaptive     |
+  |                          |                  |           | policy for apps that rely on S3 heavily.               |
+  |                          |                  |           |                                                        |
+  | maxAttempts              | int/long         |           | A custom number of retry attempts.                     |
+  | headers                  | {String: String} |           | A map of String->String with custom headers            |
+  |                          |                  |           | to be sent by an underlying HTTP client.               |
+  | apiCallTimeout           | long             |           | How long to wait for the API response, in ms.          |
+  | apiCallAttemptTimeout    | long             |           | How long to wait in the middle of retries, in ms.      |
+  | multipartEnabled         | bool             | true      | Async only! Let putObject act like multipart upload.   |
+  | thresholdInBytes         | long             | 8Mb       | If a body larger than that, upload it using multipart. |
+  | minimumPartSizeInBytes   | long             |           | A minimum size of a part, when using mp-upload.        |
+  | apiCallBufferSizeInBytes | long             |           | ?                                                      |
 
   "
-
   ([accessKey secretKey region]
    (client {:accessKey accessKey
             :secretKey secretKey
@@ -172,14 +176,44 @@
        :finally
        (s3/call-builder build)))))
 
-(defmacro with-client [[bind opt] & body]
-  `(let [~bind (client ~opt)]
+(defmacro with-client
+  "
+  Make a client from `args` and bind it to the `bind`
+  symbol. Close the client afterwards when completing
+  the body block. Prefer this macro over manual client
+  creation as closing as closing is crucial.
+  "
+  [[bind & args] & body]
+  `(let [~bind (client ~@args)]
      (try
        ~@body
        (finally
          (s3/call-client ~bind ~'close)))))
 
 (defn headObject
+  "
+  Perform a HEAD request to an S3 object (metadata only).
+  Both bucket and key are plain strings. Works with both
+  sync and async clients. The result is a Clojure map
+  derived from a `HeadObjectResponse` instance.
+
+  Options:
+
+  - ifMatch
+  - ifModifiedSince
+  - ifNoneMatch
+  - ifUnmodifiedSince
+  - partNumber
+  - range
+  - responseCacheControl
+  - responseContentDisposition
+  - responseContentEncoding
+  - responseContentLanguage
+  - responseContentType
+  - responseExpires
+  - versionId
+
+  "
   [s3 bucket key & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
@@ -188,6 +222,29 @@
     (s3/call-client s3 headObject request)))
 
 (defn getObjectAsBytes
+  "
+  Fetch an S3 objects as a byte array. The result is a Clojure
+  map derived from a `GetObjectResponse` instance with an extra
+  `:content` field with a byte array. Works with both sync
+  and async clients.
+
+  Options:
+
+  - checksumTypeAsString
+  - contentDisposition
+  - contentEncoding
+  - contentLanguage
+  - contentLength
+  - contentRange
+  - contentType
+  - deleteMarker
+  - eTag
+  - expiration
+  - expiresString
+  - lastModified
+  - versionId
+
+  "
   [s3 bucket key & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
@@ -200,6 +257,44 @@
         (s3/call-client-sync s3 getObject request transformer)))))
 
 (defn getObjectAsStream
+  "
+  Fetch and S3 object as a blocking InputStream. The result
+  is a Clojure map derived from a `GetObjectResponse` instance
+  where the `:content` field stores a stream. A number of things
+  one should keep in mind when invoking this function:
+
+  - Always close the stream or an underlying HTTP connection
+    will stay unclosed:
+
+    (with-open [^InputStream in (:content response)
+      (process-the-stream in)
+
+  - Handling a raw stream means it is you who is responsible
+    for handling IO errors. The AWS SDK won't retry on IO
+    exceptions any longer.
+
+  - Although this API works with an async client, it's better
+    to use it with a sync one only. The stream is blocking
+    meaning that, when you `(.read ...)` from it, the entire
+    async pipeline gets blocked.
+
+  Options:
+
+  - checksumTypeAsString
+  - contentDisposition
+  - contentEncoding
+  - contentLanguage
+  - contentLength
+  - contentRange
+  - contentType
+  - deleteMarker
+  - eTag
+  - expiration
+  - expiresString
+  - lastModified
+  - versionId
+
+  "
   [s3 bucket key & [opt]]
   (let [{:keys [timeout]}
         opt
@@ -218,6 +313,31 @@
         (s3/call-client-sync s3 getObject request transformer)))))
 
 (defn getObjectAsFile
+  "
+  Fetch an S3 file into a local file. The file might be a
+  string pointing to a local file, a `File` or a `Path`
+  instances. The result is a Clojure map derived from a
+  `GetObjectResponse` instance with a `:content` field with
+  a `File` object. Works with both sync and async clients
+  with no issues.
+
+  Options:
+
+  - checksumTypeAsString
+  - contentDisposition
+  - contentEncoding
+  - contentLanguage
+  - contentLength
+  - contentRange
+  - contentType
+  - deleteMarker
+  - eTag
+  - expiration
+  - expiresString
+  - lastModified
+  - versionId
+
+  "
   [s3 bucket key file & [opt]]
   (let [request
         (-> opt
@@ -245,6 +365,32 @@
               (finalize)))))))
 
 (defn getObjectAsTempFile
+  "
+  Fetch an S3 object into a local temporary file. Acts like
+  a wrapper on top of the `getObjectAsFile` function, but the
+  file is prepared for you. Accepts a number of options for
+  the temp file like `prefix`, `suffix`, and `deleteOnExit`.
+  The result is a Clojure map derived from a `GetObjectResponse`
+  instance with a `:content` field with a temp `File` object.
+  Works both sync and async clients.
+
+  Options:
+
+  - checksumTypeAsString
+  - contentDisposition
+  - contentEncoding
+  - contentLanguage
+  - contentLength
+  - contentRange
+  - contentType
+  - deleteMarker
+  - eTag
+  - expiration
+  - expiresString
+  - lastModified
+  - versionId
+
+  "
   [s3 bucket key & [{:as opt
                      :keys [prefix
                             suffix
@@ -258,6 +404,61 @@
     (getObjectAsFile s3 bucket key file opt)))
 
 (defn putObject
+  "
+  Upload content into an S3 bucket under a given key.
+  The body might be an instance of:
+
+  - String (UTF-8 by default, pass charset if needed)
+  - File
+  - Path
+  - byte[]
+  - ByteBuffer
+  - InputStream (see below)
+
+  Input streams are special. When using a sync client,
+  passing `contentLength` is mandatory to upload a stream.
+  Otherwise, you'll get an error.
+
+  If you use an async client configured with a positive
+  `multipartEnabled` value (which is true by default),
+  passing `contentLength` is not required. In this case,
+  the client will process a stream using multipart upload
+  in parallel chunks. But if `multipartEnabled` was set to
+  false for a client, the `contentLength` is still required.
+
+  Return a Clojure map derived from a `PutObjectResponse`
+  instance.
+
+  Options:
+
+  - acl
+  - cacheControl
+  - contentDisposition
+  - contentEncoding
+  - contentLanguage
+  - contentLength
+  - contentMD5
+  - contentType
+  - checksumAlgorithm
+  - checksumSHA1
+  - checksumSHA256
+  - checksumSHA512
+  - checksumMD5
+  - expires
+  - ifMatch
+  - ifNoneMatch
+  - grantFullControl
+  - grantRead
+  - grantReadACP
+  - grantWriteACP
+  - writeOffsetBytes
+  - metadata
+  - serverSideEncryption
+  - storageClass
+  - tagging
+  - objectLockMode
+
+  "
   [s3 bucket key body & [{:as opt
                           :keys [charset
                                  contentLength]}]]

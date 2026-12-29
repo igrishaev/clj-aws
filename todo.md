@@ -1,4 +1,5 @@
 write docstrings and comments
+close client
 split on subprojects
 write readme
 make a release
