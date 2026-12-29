@@ -1,5 +1,6 @@
 write docstrings and comments
 close client
+pass clojure maps to functions
 split on subprojects
 write readme
 make a release
