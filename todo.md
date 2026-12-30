@@ -1,5 +1,11 @@
 write docstrings and comments
+
 close client
+
+then-async
+then-fn-async
+fix then invocations
+
 pass clojure maps to functions
 split on subprojects
 write readme
