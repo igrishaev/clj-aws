@@ -645,7 +645,8 @@
   List S3 buckets, up to 10000 items at one call. To get more,
   pass a continuation token from a previous invocation. Works
   with both sync and async clients. Returns a Clojure map
-  derived from a `ListBucketsResponse` instance.
+  derived from a `ListBucketsResponse` instance. The bucket
+  items are stored in a nested `:buckets` vector.
 
   To iterate over all buckets ever, use either `listBucketsPaginator`
   or `listBucketsMap` functions (see below).
@@ -662,7 +663,38 @@
   (let [request (s3/->ListBucketsRequest opt)]
     (s3/call-client s3 listBuckets request)))
 
-(defn listBucketsPaginator [s3 & [opt]]
+(defn listBucketsPaginator
+  "
+  Return a lazy sequence of `listBuckets` calls where each one
+  relies on a previous continuation token. The sequence gets
+  realized by one call only meaning that if you take the `(first)`
+  item from it, only a single HTTP call to AWS will be made
+  (but not 32 like most Clojure lazy collections behave).
+
+  This API works with sync clients only! For an async client,
+  conciser using `listBucketsMap` (see below).
+
+  The paginator result fits the standard `(for)` macro. To iterate
+  over all buckets across all `listBuckets` invocations, use
+  this common pattern:
+
+  (for [{:keys [buckets]}
+        (s3/listBucketsPaginator s3 {...})
+
+        {:as s3-bucket :keys [name]}
+        buckets]
+
+    (process-bucket s3-bucket)
+
+  Options:
+
+  - continuationToken
+  - maxBuckets
+  - prefix
+  - bucketRegion
+
+  "
+  [s3 & [opt]]
   (let [request (s3/->ListBucketsRequest opt)]
     (if (proto/async? s3)
       (error! "listBucketsPaginator is available in sync mode only")
