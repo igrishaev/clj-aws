@@ -488,6 +488,7 @@
   prefixed, e.g files/reports/2025.
 
   Return a Clojure map derived from a ListObjectsRequest instance.
+  Files are stored in a `:contents` nested vector.
 
   Options:
 
@@ -507,13 +508,108 @@
                     (s3/->ListObjectsRequest))]
     (s3/call-client s3 listObjects request)))
 
-(defn listObjectsV2 [s3 bucket & [opt]]
+(defn listObjectsV2
+  "
+  Fetch a number of S3 objects from a bucket. Only their metadata
+  is returned, not content. Works with both sync and async client.
+  Prefer this API over a legacy `listObjects` without V2 at the
+  end. Listing objects returns up to 1000 entries. To get more,
+  perform another call passing a `continuationToken` from a previous
+  invocation. Alternatively, there are `listObjectsV2Map` and
+  `listObjectsV2Paginator` functions to iterate over all objects ever.
+
+  Returs a Clojure map derived from a `ListObjectsV2Response` instance.
+  Files are stored in a `:contents` nested vector.
+
+  Options:
+
+  - bucket
+  - delimiter
+  - encodingType
+  - maxKeys
+  - prefix
+  - continuationToken
+  - fetchOwner
+  - startAfter
+
+  "
+  [s3 bucket & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/->ListObjectsV2Request))]
     (s3/call-client s3 listObjectsV2 request)))
 
-(defn listObjectsV2Map [s3 bucket fn-response & [opt]]
+(defn listObjectsV2Paginator
+  "
+  Iterate through all S3 objects ever. Returns a lazy
+  sequence of `listObjectsV2` calls where each next
+  one uses continuation token returned by a previous
+  call. The sequence gets realized one by element
+  meaning that if you get the `(first ...)` item from
+  it, only one call to AWS will be made.
+
+  This API works with a sync client only! For an async
+  client, consider using `listObjectsV2Map` (see below).
+
+  The result of this function fits with the standard
+  `for` macro to compose a Cartesian production of
+  `listObjectsV2` and their files. To iterate over all
+  files across all invocations, use this pattern:
+
+  (for [{:keys [contents]}
+        (s3/listObjectsV2Paginator s3 bucket)
+
+        ;; add :when or :let forms if skip or calculate something
+
+        {:as s3-object :keys [key]}
+        contents]
+
+    (process s3-object)
+
+  Options:
+
+  - bucket
+  - delimiter
+  - encodingType
+  - maxKeys
+  - prefix
+  - continuationToken
+  - fetchOwner
+  - startAfter
+
+  "
+  [s3 bucket & [opt]]
+  (let [request (-> opt
+                    (s3/with-bucket bucket)
+                    (s3/->ListObjectsV2Request))]
+    (if (proto/async? s3)
+      (error! "listObjectsV2Paginator is available in sync mode only")
+      (s3/call-client s3 listObjectsV2Paginator request))))
+
+(defn listObjectsV2Map
+  "
+  A custom function with acts like `listObjectsV2Paginator` but
+  but supports async clients as well. Accepts a function which
+  gets called for each `listObjectsV2` response. For a sync client,
+  the result is a regular `(map function (listObjectsV2Paginator)`
+  form. For an async client, the function gets applied to each
+  response asynchronously. The result is a future which gets completed
+  when all `listObjectsV2` responses have been processed. The result
+  of derefing this future is a Clojure vector of function results.
+
+  Options:
+
+  - bucket
+  - delimiter
+  - encodingType
+  - maxKeys
+  - prefix
+  - continuationToken
+  - fetchOwner
+  - startAfter
+
+  "
+  [s3 bucket fn-response & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/->ListObjectsV2Request))]
@@ -522,22 +618,47 @@
       (let [response (s3/call-client-sync s3 listObjectsV2Paginator request)]
         (map fn-response response)))))
 
-(defn listObjectsV2Paginator [s3 bucket & [opt]]
-  (let [request (-> opt
-                    (s3/with-bucket bucket)
-                    (s3/->ListObjectsV2Request))]
-    (if (proto/async? s3)
-      (error! "listObjectsV2Paginator is available in sync mode only")
-      (s3/call-client s3 listObjectsV2Paginator request))))
+(defn deleteObject
+  "
+  Delete a given S3 object. Both sync and async clients
+  are supported. The result is a Clojure map derived
+  from a `DeleteObjectResponse` instance.
 
-(defn deleteObject [s3 bucket key & [opt]]
+  Options:
+
+  - mfa
+  - versionId
+  - ifMatch
+  - ifMatchLastModifiedTime
+  - ifMatchSize
+
+  "
+  [s3 bucket key & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/with-key key)
                     (s3/->DeleteObjectRequest))]
     (s3/call-client s3 deleteObject request)))
 
-(defn listBuckets [s3 & [opt]]
+(defn listBuckets
+  "
+  List S3 buckets, up to 10000 items at one call. To get more,
+  pass a continuation token from a previous invocation. Works
+  with both sync and async clients. Returns a Clojure map
+  derived from a `ListBucketsResponse` instance.
+
+  To iterate over all buckets ever, use either `listBucketsPaginator`
+  or `listBucketsMap` functions (see below).
+
+  Options:
+
+  - continuationToken
+  - maxBuckets
+  - prefix
+  - bucketRegion
+
+  "
+  [s3 & [opt]]
   (let [request (s3/->ListBucketsRequest opt)]
     (s3/call-client s3 listBuckets request)))
 
