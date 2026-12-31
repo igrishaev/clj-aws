@@ -1,11 +1,9 @@
-write docstrings and comments
+move fut to the top level (promise)
 
 close client
-
-then-async
-then-fn-async
 fix then invocations
 
+presign pass maps
 pass clojure maps to functions
 split on subprojects
 write readme
