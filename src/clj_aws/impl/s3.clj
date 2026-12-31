@@ -4,66 +4,53 @@
   directly, they are all subject to change.
   "
   (:require
-   [clojure.string :as str]
-   [clj-aws.impl.fut :as fut]
    [clj-aws.impl.proto :as proto]
-   [clj-aws.impl.util :as util :refer [error!]])
+   [clj-aws.impl.util :as util :refer [error!]]
+   [clj-aws.promise :as p]
+   [clojure.string :as str])
   (:import
-   (java.net URI URL)
-   (software.amazon.awssdk.services.s3 S3Configuration)
-   (software.amazon.awssdk.services.s3.presigner S3Presigner)
-   (software.amazon.awssdk.awscore.presigner PresignedRequest)
-
-   (software.amazon.awssdk.services.s3.presigner.model GetObjectPresignRequest
-                                                       HeadObjectPresignRequest
-                                                       PresignedGetObjectRequest
-                                                       HeadObjectPresignRequest
-                                                       DeleteObjectPresignRequest
-                                                       HeadBucketPresignRequest
-                                                       PutObjectPresignRequest)
-   (software.amazon.awssdk.core FileTransformerConfiguration
-                                FileTransformerConfiguration$FileWriteOption
-                                FileTransformerConfiguration$FailureBehavior)
-   (software.amazon.awssdk.services.s3.multipart MultipartConfiguration)
-   (software.amazon.awssdk.core.client.config ClientOverrideConfiguration)
-   (software.amazon.awssdk.retries StandardRetryStrategy
-                                   AdaptiveRetryStrategy)
-   (software.amazon.awssdk.retries.api RetryStrategy
-                                       RetryStrategy$Builder)
-   (software.amazon.awssdk.regions Region)
-   (java.nio.charset Charset
-                     StandardCharsets)
-   (java.time Duration)
-   (java.util List Map)
-   (java.util.function Function)
-   (java.util.concurrent CompletableFuture)
    (java.io File
             InputStream
             OutputStream)
+   (java.net URI URL)
    (java.nio ByteBuffer)
+   (java.nio.charset Charset
+                     StandardCharsets)
+
    (java.nio.file Path
                   Files
                   StandardOpenOption)
+   (java.time Duration)
+   (java.util List Map)
+   (java.util.concurrent CompletableFuture)
+   (java.util.function Function)
    (software.amazon.awssdk.auth.credentials AwsCredentials
                                             AwsBasicCredentials
                                             AwsSessionCredentials
                                             StaticCredentialsProvider
                                             AwsCredentialsProvider)
-
-   (software.amazon.awssdk.core.sync RequestBody
-                                     ResponseTransformer)
-   (software.amazon.awssdk.core.async AsyncRequestBody
-                                      AsyncResponseTransformer)
+   (software.amazon.awssdk.awscore.presigner PresignedRequest)
+   (software.amazon.awssdk.core FileTransformerConfiguration
+                                FileTransformerConfiguration$FileWriteOption
+                                FileTransformerConfiguration$FailureBehavior)
    (software.amazon.awssdk.core ResponseBytes
                                 ResponseInputStream)
+   (software.amazon.awssdk.core.async AsyncRequestBody
+                                      AsyncResponseTransformer)
+   (software.amazon.awssdk.core.client.config ClientOverrideConfiguration)
+   (software.amazon.awssdk.core.sync RequestBody
+                                     ResponseTransformer)
+   (software.amazon.awssdk.regions Region)
+   (software.amazon.awssdk.retries StandardRetryStrategy
+                                   AdaptiveRetryStrategy)
+   (software.amazon.awssdk.retries.api RetryStrategy
+                                       RetryStrategy$Builder)
+   (software.amazon.awssdk.services.s3 S3Configuration)
+
    (software.amazon.awssdk.services.s3 S3Client
                                        S3ClientBuilder
                                        S3AsyncClient
                                        S3AsyncClientBuilder)
-   (software.amazon.awssdk.services.s3.paginators ListBucketsIterable
-                                                  ListBucketsPublisher
-                                                  ListObjectsV2Iterable
-                                                  ListObjectsV2Publisher)
    (software.amazon.awssdk.services.s3.model GetObjectRequest
                                              PutObjectResponse
                                              HeadObjectRequest
@@ -88,7 +75,20 @@
                                              ListObjectsResponse
                                              ListBucketsResponse
                                              ListBucketsRequest
-                                             ListBucketsRequest$Builder)))
+                                             ListBucketsRequest$Builder)
+   (software.amazon.awssdk.services.s3.multipart MultipartConfiguration)
+   (software.amazon.awssdk.services.s3.paginators ListBucketsIterable
+                                                  ListBucketsPublisher
+                                                  ListObjectsV2Iterable
+                                                  ListObjectsV2Publisher)
+   (software.amazon.awssdk.services.s3.presigner S3Presigner)
+   (software.amazon.awssdk.services.s3.presigner.model GetObjectPresignRequest
+                                                       HeadObjectPresignRequest
+                                                       PresignedGetObjectRequest
+                                                       HeadObjectPresignRequest
+                                                       DeleteObjectPresignRequest
+                                                       HeadBucketPresignRequest
+                                                       PutObjectPresignRequest)))
 
 (set! *warn-on-reflection* true)
 
@@ -538,7 +538,7 @@
                      (let [result (-> response proto/->clj fn-response)]
                        (swap! collector conj result))))]
     (-> future-ok
-        (fut/then [_] @collector))))
+        (p/then [_] @collector))))
 
 (defn listBucketsMap__async
   [^S3AsyncClient s3 ^ListBucketsRequest request fn-response]
@@ -550,7 +550,7 @@
                      (let [result (-> response proto/->clj fn-response)]
                        (swap! collector conj result))))]
     (-> future-ok
-        (fut/then [_] @collector))))
+        (p/then [_] @collector))))
 
 (extend-protocol proto/IAsync
   S3Client (async? [_] false)
@@ -560,11 +560,11 @@
 
 (defn Iterable->clj [^Iterable this]
   (let [iterator (.iterator this)]
-      ((fn -recur []
-         (lazy-seq
-          (when (.hasNext iterator)
-            (cons (-> iterator .next proto/->clj)
-                  (-recur))))))))
+    ((fn -recur []
+       (lazy-seq
+        (when (.hasNext iterator)
+          (cons (-> iterator .next proto/->clj)
+                (-recur))))))))
 
 (extend-protocol proto/IClojure
 

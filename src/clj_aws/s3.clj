@@ -31,10 +31,10 @@
   See the docstrings and comments below across the code.
   "
   (:require
+   [clj-aws.impl.proto :as proto]
    [clj-aws.impl.s3 :as s3]
-   [clj-aws.impl.fut :as fut]
    [clj-aws.impl.util :as util :refer [error!]]
-   [clj-aws.impl.proto :as proto])
+   [clj-aws.promise :as p])
   (:import
    (java.io File)
    (software.amazon.awssdk.services.s3 S3Client
@@ -356,7 +356,7 @@
       (let [transformer (s3/->AsyncResponseTransformer file)]
         (-> s3
             (s3/call-client-async getObject request transformer)
-            (fut/then-fn finalize)))
+            (p/then-fn finalize)))
 
       (with-open [out (s3/->OutputStream file)]
         (let [transformer (s3/->ResponseTransformer out)]

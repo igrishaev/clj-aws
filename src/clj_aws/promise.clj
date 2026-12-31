@@ -1,9 +1,8 @@
-(ns clj-aws.impl.fut
+(ns clj-aws.promise
   "
   A number of helpers to manage CompletableFuture
-  objects and their pipeline. Provide a promise-
-  like functions and macros to build chain of
-  actions.
+  objects. Provide a promise-like protocol, functions
+  and macros to build async pipelines.
   "
   (:refer-clojure :exclude [catch])
   (:import
