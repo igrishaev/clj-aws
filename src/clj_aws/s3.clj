@@ -700,7 +700,25 @@
       (error! "listBucketsPaginator is available in sync mode only")
       (s3/call-client s3 listBucketsPaginator request))))
 
-(defn listBucketsMap [s3 fn-response & [opt]]
+(defn listBucketsMap
+  "
+  A custom function which acts like `listBucketsPaginator` but
+  works with async clients as well. Accepts a function which
+  gets called for each `listBuckets` response. With a sync client,
+  it works like a regular `(map fn-response (listBucketsPaginator...))`
+  expression. With an async client, the function is called in the
+  backgroud. The result is a future which, when completed, returns
+  a vector of all `fn-response` results.
+
+  Options:
+
+  - continuationToken
+  - maxBuckets
+  - prefix
+  - bucketRegion
+  "
+
+  [s3 fn-response & [opt]]
   (let [request (s3/->ListBucketsRequest opt)]
     (if (proto/async? s3)
       (s3/listBucketsMap__async s3 request fn-response)
@@ -708,18 +726,62 @@
         (map fn-response response)))))
 
 (defn headBucket [s3 bucket & [opt]]
+  "
+  Fetch metadata for a given S3 bucket. Works with
+  both sync and async clients. Returns a Clojure map
+  derived from a `HeadBucketResponse` instance.
+
+  Options:
+
+  - expectedBucketOwner
+
+  "
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/->HeadBucketRequest))]
     (s3/call-client s3 headBucket request)))
 
-(defn deleteBucket [s3 bucket & [opt]]
+(defn deleteBucket
+  "
+  Delete a given bucket. The bucket must be empty;
+  the library doesn't clean it up for you (there
+  will be a helper in the future). Works with both
+  sync and async clients. Returns a Clojure map
+  derived from a `DeleteBucketResponse` instance.
+
+  Options:
+
+  - expectedBucketOwner
+
+  "
+  [s3 bucket & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/->DeleteBucketRequest))]
     (s3/call-client s3 deleteBucket request)))
 
-(defn createBucket [s3 bucket & [opt]]
+(defn createBucket
+  "
+  Create a new bucket in S3. The bucket must not exist.
+  Works with both sync and async clients. Returns a
+  Clojure map derived from a `CreateBucketResponse`
+  instance.
+
+  Options:
+
+  - acl
+  - bucket
+  - grantFullControl
+  - grantRead
+  - grantReadACP
+  - grantWrite
+  - grantWriteACP
+  - objectLockEnabledForBucket
+  - objectOwnership
+  - bucketNamespace
+
+  "
+  [s3 bucket & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/->CreateBucketRequest))]

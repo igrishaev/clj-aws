@@ -1,4 +1,8 @@
 (ns clj-aws.impl.fut
+  "
+  A number of helpers to manage CompletableFuture
+  objects and their pipeline.
+  "
   (:refer-clojure :exclude [catch])
   (:import
    (java.util.function Function)

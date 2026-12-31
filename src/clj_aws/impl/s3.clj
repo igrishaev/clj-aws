@@ -1,4 +1,8 @@
 (ns clj-aws.impl.s3
+  "
+  Internal S3 implementation. Don't call any of these
+  directly, they are all subject to change.
+  "
   (:require
    [clojure.string :as str]
    [clj-aws.impl.fut :as fut]
