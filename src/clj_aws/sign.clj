@@ -129,7 +129,30 @@
                     (s3/->GetObjectPresignRequest))]
     (s3/call-presigner presigner presignGetObject request)))
 
-(defn presignHeadObject [presigner bucket key duration & [opt]]
+(defn presignHeadObject
+  "
+  Presign a URL to HEAD an object. The duration is either
+  millis or Duration. Return a map with the `:url` and other
+  keys.
+
+  Options:
+
+  - ifMatch
+  - ifModifiedSince
+  - ifNoneMatch
+  - ifUnmodifiedSince
+  - partNumber
+  - range
+  - responseCacheControl
+  - responseContentDisposition
+  - responseContentEncoding
+  - responseContentLanguage
+  - responseContentType
+  - responseExpires
+  - versionId
+
+  "
+  [presigner bucket key duration & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/with-key key)
@@ -137,7 +160,22 @@
                     (s3/->HeadObjectPresignRequest))]
     (s3/call-presigner presigner presignHeadObject request)))
 
-(defn presignDeleteObject [presigner bucket key duration & [opt]]
+(defn presignDeleteObject
+  "
+  Presign a URL to DELETE an object. The duration is either integer
+  millis or a Duration object. Returns a Clojure map with a `:url`
+  and other fields.
+
+  Options:
+
+  - mfa
+  - versionId
+  - ifMatch
+  - ifMatchLastModifiedTime
+  - ifMatchSize
+
+  "
+  [presigner bucket key duration & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/with-key key)
@@ -145,14 +183,65 @@
                     (s3/->DeleteObjectPresignRequest))]
     (s3/call-presigner presigner presignDeleteObject request)))
 
-(defn presignHeadBucket [presigner bucket duration & [opt]]
+(defn presignHeadBucket
+  "
+  Presign a URL to HEAD an S3 bucket. The duration is either integer
+  millis or a Duration object. Returns a Clojure map with a `:url`
+  and other fields.
+
+  Options:
+
+  - expectedBucketOwner
+
+  "
+  [presigner bucket duration & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/with-duration duration)
                     (s3/->HeadBucketPresignRequest))]
     (s3/call-presigner presigner presignHeadBucket request)))
 
-(defn presignPutObject [presigner bucket key duration & [opt]]
+(defn presignPutObject
+  "
+  Presign a URL to PUT (upload) a file into S3. The client must
+  perform a PUT HTTP call agains this URL passing headers and
+  content matching the presigning criteria (see the options below).
+
+  The duration is  either integer millis or a Duration object. Returns
+  a Clojure  map with a `:url` and other fields. The allowed options
+  match the `putObject` request.
+
+  Options:
+
+  - acl
+  - cacheControl
+  - contentDisposition
+  - contentEncoding
+  - contentLanguage
+  - contentLength
+  - contentMD5
+  - contentType
+  - checksumAlgorithm
+  - checksumSHA1
+  - checksumSHA256
+  - checksumSHA512
+  - checksumMD5
+  - expires
+  - ifMatch
+  - ifNoneMatch
+  - grantFullControl
+  - grantRead
+  - grantReadACP
+  - grantWriteACP
+  - writeOffsetBytes
+  - metadata
+  - serverSideEncryption
+  - storageClass
+  - tagging
+  - objectLockMode
+
+  "
+  [presigner bucket key duration & [opt]]
   (let [request (-> opt
                     (s3/with-bucket bucket)
                     (s3/with-key key)
@@ -161,8 +250,11 @@
     (s3/call-presigner presigner presignPutObject request)))
 
 
-;; presignGetPart
-;; presignCreateMultipartUpload
-;; presignUploadPart
-;; presignCompleteMultipartUpload
-;; presignAbortMultipartUpload
+;;
+;; Need these? ping me, create an issue or contribute
+;; - presignGetPart
+;; - presignCreateMultipartUpload
+;; - presignUploadPart
+;; - presignCompleteMultipartUpload
+;; - presignAbortMultipartUpload
+;;
