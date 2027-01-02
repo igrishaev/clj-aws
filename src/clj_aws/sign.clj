@@ -256,7 +256,6 @@
                     (s3/->PutObjectPresignRequest))]
     (s3/call-presigner presigner presignPutObject request)))
 
-
 ;;
 ;; Need these? ping me, create an issue or contribute
 ;; - presignGetPart
@@ -265,3 +264,21 @@
 ;; - presignCompleteMultipartUpload
 ;; - presignAbortMultipartUpload
 ;;
+
+;;
+;; internals
+;;
+
+(extend-protocol proto/IBorrow
+
+  clojure.lang.IPersistentMap
+  (-borrow [this]
+    (presigner this))
+  (-return [this]
+    nil)
+
+  S3Presigner
+  (-borrow [this]
+    this)
+  (-return [this]
+    (.close this)))

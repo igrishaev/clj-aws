@@ -1,7 +1,5 @@
-presign pass maps
-pass clojure maps to functions
-
 split on subprojects
+prepare demo
 write readme
 make a release
 lint with clj-kondo

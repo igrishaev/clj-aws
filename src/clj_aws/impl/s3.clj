@@ -764,7 +764,9 @@
   (assoc opt :signatureDuration duration))
 
 (defmacro call-presigner [presigner method & args]
-  `(proto/->clj (. ~(with-meta presigner {:tag `S3Presigner}) ~method ~@args)))
+  (let [p (gensym "presigner")]
+    `(util/with-borrow [~p ~presigner]
+       (proto/->clj (. ~(with-meta p {:tag `S3Presigner}) ~method ~@args)))))
 
 (defn ->GetObjectPresignRequest
   ^GetObjectPresignRequest [{:as opt

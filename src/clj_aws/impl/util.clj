@@ -47,3 +47,10 @@
 
 (defmacro fn-once [[& args] & body]
   `(^{:once true} fn [~@args] ~@body))
+
+(defmacro with-borrow [[bind & args] & body]
+  `(let [~bind (proto/-borrow ~@args)]
+     (try
+       ~@body
+       (finally
+         (proto/-return ~bind)))))

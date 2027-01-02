@@ -23,6 +23,31 @@
                              :s3Client nil}]
       (is p))))
 
+(deftest test-pass-map-first-arg
+
+  (let [p
+        {:accessKey "aaa"
+         :secretKey "bbb"
+         :sessionToken "ccc"
+         :region "us-west-1"}
+
+        result
+        (sign/presignGetObject p
+                               "bucket"
+                               "path/to/file.txt"
+                               100500)
+        {:keys [url]}
+        result]
+
+    (is (= {:url any/string
+            :expiration any/Instant
+            :isBrowserExecutable true
+            :signedHeaders {"host" ["bucket.s3.us-west-1.amazonaws.com"]}}
+           result))
+
+    (is (str/starts-with? url
+                          "https://bucket.s3.us-west-1.amazonaws.com/path/to/file.txt"))))
+
 
 (deftest test-presigner-params
   (testing "get object, no endpoint"
