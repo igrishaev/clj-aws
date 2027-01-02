@@ -1,4 +1,3 @@
-close client and presigner
 presign pass maps
 pass clojure maps to functions
 

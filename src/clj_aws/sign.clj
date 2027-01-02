@@ -85,6 +85,13 @@
        :finally
        (.build)))))
 
+(defn close
+  "
+  Close a presigner instance
+  "
+  [^S3Presigner presigner]
+  (.close presigner))
+
 (defmacro with-presigner
   "
   Temporary allocate a new presigner object out from

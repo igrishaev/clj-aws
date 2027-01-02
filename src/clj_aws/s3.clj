@@ -36,6 +36,7 @@
    [clj-aws.impl.util :as util :refer [error!]]
    [clj-aws.promise :as p])
   (:import
+   (java.lang AutoCloseable)
    (java.io File)
    (software.amazon.awssdk.services.s3 S3Client
                                        S3AsyncClient)))
@@ -176,6 +177,13 @@
        :finally
        (s3/call-builder build)))))
 
+(defn close
+  "
+  Close an S3 client, either sync or async one.
+  "
+  [^AutoCloseable client]
+  (.close client))
+
 (defmacro with-client
   "
   Make a client from `args` and bind it to the `bind`
@@ -188,7 +196,7 @@
      (try
        ~@body
        (finally
-         (s3/call-client ~bind ~'close)))))
+         (close ~bind)))))
 
 (defn headObject
   "
